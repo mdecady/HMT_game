@@ -4,8 +4,8 @@ public class GameSession
 {
     private readonly GameConfig _config;
     private readonly IIngredientSource _source;
-    private readonly BurgerStack _stackOne;
-    private readonly BurgerStack _stackTwo;
+    private BurgerStack _stackOne;
+    private BurgerStack _stackTwo;
     private Ingredient _currentIngredient;
     private GamePhase _phase = GamePhase.Swinging;
     private PlayerSlot _current = PlayerSlot.One;
@@ -93,11 +93,69 @@ public class GameSession
         _phase = GamePhase.Falling;
         return true;
     }
-    public bool TryAdvanceTurn() => false;    // TODO
+    public bool TryAdvanceTurn()
+    {
+        if (_phase != GamePhase.Resolving)
+            return false;
+
+        if (_current == PlayerSlot.One)
+        {
+            StartTurn(PlayerSlot.Two);
+            return true;
+        }
+
+        // Ход игрока 2 закончен, значит закончен раунд
+        RoundEnded?.Invoke(_round);
+
+        var winner = DetermineWinner();
+        if (winner != null)
+        {
+            _winner = winner;
+            _phase = GamePhase.Finished;
+            Won?.Invoke(winner.Value);
+            return true;
+        }
+
+        _round++;
+        StartTurn(PlayerSlot.One);
+        return true;
+    }
+
+    private void StartTurn(PlayerSlot player)
+    {
+        _current = player;
+        _swingPhase = 0;
+        _currentIngredient = _source.Next();
+        _phase = GamePhase.Swinging;
+    }
+
+    private PlayerSlot? DetermineWinner()
+    {
+        bool one = HasReachedTarget(PlayerSlot.One);
+        bool two = HasReachedTarget(PlayerSlot.Two);
+
+        if (!one && !two) return null;
+        if (one && !two) return PlayerSlot.One;
+        if (two && !one) return PlayerSlot.Two;
+
+        // Цели достигли оба: побеждает тот, у кого больше очков
+        if (_scores[0] > _scores[1]) return PlayerSlot.One;
+        if (_scores[1] > _scores[0]) return PlayerSlot.Two;
+        return null; // равенство, играем ещё раунд
+    }
 
     public void Restart()
     {
-        // TODO
+        var bun = new Ingredient(IngredientType.Bun, _config.BunWidth, _config.BunHeight);
+        _stackOne = new BurgerStack(bun);
+        _stackTwo = new BurgerStack(bun);
+        Array.Clear(_scores);
+
+        _round = 1;
+        _winner = null;
+        _fallY = 0;
+        _fallVelocity = 0;
+        StartTurn(PlayerSlot.One);
     }
 
     public event Action<DropResult>? Dropped;
