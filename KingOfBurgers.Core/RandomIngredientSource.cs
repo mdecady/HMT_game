@@ -1,0 +1,30 @@
+﻿namespace KingOfBurgers.Core;
+
+public class RandomIngredientSource : IIngredientSource
+{
+    private static readonly IngredientType[] Types =
+    {
+        IngredientType.Patty, IngredientType.Cheese, IngredientType.Tomato,
+        IngredientType.Lettuce, IngredientType.Onion, IngredientType.Pickle
+    };
+
+    private readonly GameConfig _config;
+    private readonly Random _random;
+
+    public RandomIngredientSource(GameConfig config, Random? random = null)
+    {
+        _config = config;
+        _random = random ?? new Random();
+    }
+
+    public Ingredient Next()
+    {
+        var type = Types[_random.Next(Types.Length)];
+        double width = Between(_config.IngredientMinWidth, _config.IngredientMaxWidth);
+        double height = Between(_config.IngredientMinHeight, _config.IngredientMaxHeight);
+        return new Ingredient(type, width, height);
+    }
+
+    private double Between(double min, double max) =>
+        min + _random.NextDouble() * (max - min);
+}
