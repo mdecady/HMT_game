@@ -22,4 +22,20 @@ public class BurgerStack
     {
         _layers.Add(layer);
     }
+    internal DropResult ResolveDrop(PlayerSlot player, Ingredient ingredient,
+                                    double dropX, GameConfig config)
+    {
+        double offset = dropX - Top.CenterX;
+        var (outcome, delta) = ScoreCalculator.Evaluate(offset, Top.Ingredient.Width, config);
+
+        PlacedLayer? placed = null;
+        if (outcome != DropOutcome.Miss)
+        {
+            double bottomY = Top.BottomY + Top.Ingredient.Height;
+            placed = new PlacedLayer(ingredient, dropX, bottomY);
+            Add(placed);
+        }
+
+        return new DropResult(player, outcome, offset, delta, placed);
+    }
 }
