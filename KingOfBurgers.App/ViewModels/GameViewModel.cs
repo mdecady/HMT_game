@@ -1,0 +1,504 @@
+﻿using System.Collections.ObjectModel;
+using System.Diagnostics;
+using System.Reactive;
+using System.Reactive.Concurrency;
+using System.Reactive.Disposables;
+using System.Reactive.Linq;
+using KingOfBurgers.App.Services;
+using KingOfBurgers.Core;
+using ReactiveUI;
+
+namespace KingOfBurgers.App.ViewModels;
+
+public sealed class GameViewModel : ReactiveObject, IDisposable
+{
+	private const double MaxDeltaSeconds = 0.05;
+	private static readonly TimeSpan TurnAdvanceDelay = TimeSpan.FromMilliseconds(700);
+
+	private readonly GameSession _session;
+	private readonly ISoundService _soundService;
+	private readonly IScoreStorage _scoreStorage;
+	private readonly Action? _onReturnToMenu;
+	private readonly object _sessionLock = new();
+	private readonly Stopwatch _tickWatch = new();
+	private readonly CompositeDisposable _disposables = new();
+	private readonly SerialDisposable _loopDisposable = new();
+	private readonly SerialDisposable _advanceTurnDisposable = new();
+
+	private int _playerOneScore;
+	private int _playerTwoScore;
+	private int _roundNumber;
+	private PlayerSlot _currentPlayer;
+	private GamePhase _phase;
+	private PlayerSlot? _winner;
+	private bool _playerOneReachedTarget;
+	private bool _playerTwoReachedTarget;
+	private double _playerOneTowerHeightPx;
+	private double _playerTwoTowerHeightPx;
+	private Ingredient _currentIngredient = default!;
+	private double _clawX;
+	private double _fallY;
+	private DropResult? _lastDropResult;
+	private string _lastOutcomeText = string.Empty;
+
+	private readonly ObservableAsPropertyHelper<bool> _isPlayerOneActive;
+	private readonly ObservableAsPropertyHelper<bool> _isPlayerTwoActive;
+	private readonly ObservableAsPropertyHelper<bool> _isFalling;
+	private readonly ObservableAsPropertyHelper<bool> _isFinished;
+	private readonly ObservableAsPropertyHelper<bool> _canDrop;
+	private readonly ObservableAsPropertyHelper<string> _statusText;
+	private readonly ObservableAsPropertyHelper<string> _winnerText;
+
+	public GameViewModel(
+		GameSession session,
+		ISoundService soundService,
+		IScoreStorage scoreStorage,
+		Action? onReturnToMenu = null,
+		int targetScore = 1000)
+	{
+		_session = session ?? throw new ArgumentNullException(nameof(session));
+		_soundService = soundService ?? throw new ArgumentNullException(nameof(soundService));
+		_scoreStorage = scoreStorage ?? throw new ArgumentNullException(nameof(scoreStorage));
+		_onReturnToMenu = onReturnToMenu;
+		TargetScore = targetScore;
+
+		_loopDisposable.DisposeWith(_disposables);
+		_advanceTurnDisposable.DisposeWith(_disposables);
+
+		_isPlayerOneActive = this.WhenAnyValue(x => x.CurrentPlayer)
+			.Select(p => p == PlayerSlot.One)
+			.ToProperty(this, x => x.IsPlayerOneActive)
+			.DisposeWith(_disposables);
+
+		_isPlayerTwoActive = this.WhenAnyValue(x => x.CurrentPlayer)
+			.Select(p => p == PlayerSlot.Two)
+			.ToProperty(this, x => x.IsPlayerTwoActive)
+			.DisposeWith(_disposables);
+
+		_isFalling = this.WhenAnyValue(x => x.Phase)
+			.Select(p => p == GamePhase.Falling)
+			.ToProperty(this, x => x.IsFalling)
+			.DisposeWith(_disposables);
+
+		_isFinished = this.WhenAnyValue(x => x.Phase)
+			.Select(p => p == GamePhase.Finished)
+			.ToProperty(this, x => x.IsFinished)
+			.DisposeWith(_disposables);
+
+		_canDrop = this.WhenAnyValue(x => x.Phase)
+			.Select(p => p == GamePhase.Swinging)
+			.ToProperty(this, x => x.CanDrop)
+			.DisposeWith(_disposables);
+
+		_statusText = this.WhenAnyValue(x => x.Phase, x => x.CurrentPlayer, x => x.Winner)
+			.Select(state => BuildStatusText(state.Item1, state.Item2, state.Item3))
+			.ToProperty(this, x => x.StatusText)
+			.DisposeWith(_disposables);
+
+		_winnerText = this.WhenAnyValue(x => x.Winner)
+			.Select(w => w is null ? string.Empty : $"Победил {FormatPlayerName(w.Value)}!")
+			.ToProperty(this, x => x.WinnerText)
+			.DisposeWith(_disposables);
+
+		DropCommand = ReactiveCommand.Create(ExecuteDrop).DisposeWith(_disposables);
+		RestartCommand = ReactiveCommand.Create(ExecuteRestart).DisposeWith(_disposables);
+		ReturnToMenuCommand = ReactiveCommand.Create(ExecuteReturnToMenu).DisposeWith(_disposables);
+
+		Observable.FromEvent<DropResult>(
+				handler => _session.Dropped += handler,
+				handler => _session.Dropped -= handler)
+			.ObserveOn(RxApp.MainThreadScheduler)
+			.Subscribe(OnDropped)
+			.DisposeWith(_disposables);
+
+		Observable.FromEvent<PlayerSlot>(
+				handler => _session.Won += handler,
+				handler => _session.Won -= handler)
+			.ObserveOn(RxApp.MainThreadScheduler)
+			.Subscribe(OnWon)
+			.DisposeWith(_disposables);
+
+		ApplySnapshot(CaptureSnapshot());
+	}
+
+	public int TargetScore { get; }
+
+	public int PlayerOneScore
+	{
+		get => _playerOneScore;
+		private set => this.RaiseAndSetIfChanged(ref _playerOneScore, value);
+	}
+
+	public int PlayerTwoScore
+	{
+		get => _playerTwoScore;
+		private set => this.RaiseAndSetIfChanged(ref _playerTwoScore, value);
+	}
+
+	public int RoundNumber
+	{
+		get => _roundNumber;
+		private set => this.RaiseAndSetIfChanged(ref _roundNumber, value);
+	}
+
+	public PlayerSlot CurrentPlayer
+	{
+		get => _currentPlayer;
+		private set => this.RaiseAndSetIfChanged(ref _currentPlayer, value);
+	}
+
+	public GamePhase Phase
+	{
+		get => _phase;
+		private set => this.RaiseAndSetIfChanged(ref _phase, value);
+	}
+
+	public PlayerSlot? Winner
+	{
+		get => _winner;
+		private set => this.RaiseAndSetIfChanged(ref _winner, value);
+	}
+
+	public bool PlayerOneReachedTarget
+	{
+		get => _playerOneReachedTarget;
+		private set => this.RaiseAndSetIfChanged(ref _playerOneReachedTarget, value);
+	}
+
+	public bool PlayerTwoReachedTarget
+	{
+		get => _playerTwoReachedTarget;
+		private set => this.RaiseAndSetIfChanged(ref _playerTwoReachedTarget, value);
+	}
+
+	public double PlayerOneTowerHeightPx
+	{
+		get => _playerOneTowerHeightPx;
+		private set => this.RaiseAndSetIfChanged(ref _playerOneTowerHeightPx, value);
+	}
+
+	public double PlayerTwoTowerHeightPx
+	{
+		get => _playerTwoTowerHeightPx;
+		private set => this.RaiseAndSetIfChanged(ref _playerTwoTowerHeightPx, value);
+	}
+
+	public Ingredient CurrentIngredient
+	{
+		get => _currentIngredient;
+		private set => this.RaiseAndSetIfChanged(ref _currentIngredient, value);
+	}
+
+	public double ClawX
+	{
+		get => _clawX;
+		private set => this.RaiseAndSetIfChanged(ref _clawX, value);
+	}
+
+	public double FallY
+	{
+		get => _fallY;
+		private set => this.RaiseAndSetIfChanged(ref _fallY, value);
+	}
+
+	public DropResult? LastDropResult
+	{
+		get => _lastDropResult;
+		private set => this.RaiseAndSetIfChanged(ref _lastDropResult, value);
+	}
+
+	public string LastOutcomeText
+	{
+		get => _lastOutcomeText;
+		private set => this.RaiseAndSetIfChanged(ref _lastOutcomeText, value);
+	}
+
+	public bool IsPlayerOneActive => _isPlayerOneActive.Value;
+	public bool IsPlayerTwoActive => _isPlayerTwoActive.Value;
+	public bool IsFalling => _isFalling.Value;
+	public bool IsFinished => _isFinished.Value;
+	public bool CanDrop => _canDrop.Value;
+	public string StatusText => _statusText.Value;
+	public string WinnerText => _winnerText.Value;
+
+	public ObservableCollection<PlacedLayer> PlayerOneLayers { get; } = new();
+	public ObservableCollection<PlacedLayer> PlayerTwoLayers { get; } = new();
+
+	public ReactiveCommand<Unit, Unit> DropCommand { get; }
+	public ReactiveCommand<Unit, Unit> RestartCommand { get; }
+	public ReactiveCommand<Unit, Unit> ReturnToMenuCommand { get; }
+
+	public event Action<PlayerSlot>? InvalidActionOccurred;
+
+	public void StartLoop()
+	{
+		lock (_sessionLock)
+		{
+			_tickWatch.Restart();
+		}
+
+		_loopDisposable.Disposable = Observable
+			.Interval(TimeSpan.FromMilliseconds(16), TaskPoolScheduler.Default)
+			.Select(_ => TickOnBackground())
+			.Where(snapshot => snapshot is not null)
+			.ObserveOn(RxApp.MainThreadScheduler)
+			.Subscribe(snapshot => ApplySnapshot(snapshot!));
+	}
+
+	public void StopLoop()
+	{
+		_loopDisposable.Disposable = Disposable.Empty;
+		_advanceTurnDisposable.Disposable = Disposable.Empty;
+		lock (_sessionLock)
+		{
+			_tickWatch.Stop();
+		}
+	}
+
+	private SessionSnapshot? TickOnBackground()
+	{
+		lock (_sessionLock)
+		{
+			var dt = _tickWatch.Elapsed.TotalSeconds;
+			_tickWatch.Restart();
+
+			if (_session.Phase is not (GamePhase.Swinging or GamePhase.Falling))
+			{
+				return null;
+			}
+
+			dt = Math.Clamp(dt, 0.0, MaxDeltaSeconds);
+			_session.Tick(dt);
+			return CaptureSnapshotUnlocked();
+		}
+	}
+
+	private void ExecuteDrop()
+	{
+		SessionSnapshot? snapshot = null;
+
+		lock (_sessionLock)
+		{
+			if (_session.TryDrop())
+			{
+				snapshot = CaptureSnapshotUnlocked();
+			}
+		}
+
+		if (snapshot is null)
+		{
+			_ = _soundService.PlayAsync(SoundEffect.InvalidAction);
+			InvalidActionOccurred?.Invoke(CurrentPlayer);
+			return;
+		}
+
+		_ = _soundService.PlayAsync(SoundEffect.Drop);
+		ApplySnapshot(snapshot);
+	}
+
+	private void ExecuteRestart()
+	{
+		_advanceTurnDisposable.Disposable = Disposable.Empty;
+
+		SessionSnapshot snapshot;
+		lock (_sessionLock)
+		{
+			_session.Restart();
+			_tickWatch.Restart();
+			snapshot = CaptureSnapshotUnlocked();
+		}
+
+		LastDropResult = null;
+		LastOutcomeText = string.Empty;
+		ApplySnapshot(snapshot);
+		StartLoop();
+	}
+
+	private void ExecuteReturnToMenu()
+	{
+		StopLoop();
+		_onReturnToMenu?.Invoke();
+	}
+
+	private void OnDropped(DropResult result)
+	{
+		LastDropResult = result;
+		LastOutcomeText = FormatOutcomeText(result);
+		_ = _soundService.PlayAsync(MapOutcomeSound(result.Outcome));
+
+		ApplySnapshot(CaptureSnapshot());
+
+		_advanceTurnDisposable.Disposable = Observable
+			.Timer(TurnAdvanceDelay, RxApp.MainThreadScheduler)
+			.Subscribe(_ => AdvanceTurn());
+	}
+
+	private void AdvanceTurn()
+	{
+		SessionSnapshot? snapshot = null;
+
+		lock (_sessionLock)
+		{
+			if (_session.TryAdvanceTurn())
+			{
+				_tickWatch.Restart();
+				snapshot = CaptureSnapshotUnlocked();
+			}
+		}
+
+		if (snapshot is not null)
+		{
+			ApplySnapshot(snapshot);
+		}
+	}
+
+	private void OnWon(PlayerSlot winner)
+	{
+		_ = _soundService.PlayAsync(SoundEffect.Win);
+
+		var snapshot = CaptureSnapshot();
+		ApplySnapshot(snapshot);
+
+		var record = new ScoreRecord(
+			PlayedAtUtc: DateTime.UtcNow,
+			Winner: winner,
+			WinnerName: FormatPlayerName(winner),
+			PlayerOneScore: snapshot.PlayerOneScore,
+			PlayerTwoScore: snapshot.PlayerTwoScore,
+			RoundsPlayed: snapshot.RoundNumber);
+
+		_ = SaveRecordSafeAsync(record);
+	}
+
+	private async Task SaveRecordSafeAsync(ScoreRecord record)
+	{
+		try
+		{
+			await _scoreStorage.SaveRecordAsync(record).ConfigureAwait(false);
+		}
+		catch
+		{
+			// Ошибка записи на диск не должна ронять игру
+		}
+	}
+
+	private SessionSnapshot CaptureSnapshot()
+	{
+		lock (_sessionLock)
+		{
+			return CaptureSnapshotUnlocked();
+		}
+	}
+
+	private SessionSnapshot CaptureSnapshotUnlocked()
+	{
+		var stackOne = _session.GetStack(PlayerSlot.One);
+		var stackTwo = _session.GetStack(PlayerSlot.Two);
+
+		return new SessionSnapshot(
+			_session.GetScore(PlayerSlot.One),
+			_session.GetScore(PlayerSlot.Two),
+			_session.RoundNumber,
+			_session.CurrentPlayer,
+			_session.Phase,
+			_session.Winner,
+			_session.HasReachedTarget(PlayerSlot.One),
+			_session.HasReachedTarget(PlayerSlot.Two),
+			stackOne.TotalHeightPx,
+			stackTwo.TotalHeightPx,
+			stackOne.Layers.ToArray(),
+			stackTwo.Layers.ToArray(),
+			_session.CurrentIngredient,
+			_session.ClawX,
+			_session.FallY);
+	}
+
+	private void ApplySnapshot(SessionSnapshot snapshot)
+	{
+		PlayerOneScore = snapshot.PlayerOneScore;
+		PlayerTwoScore = snapshot.PlayerTwoScore;
+		RoundNumber = snapshot.RoundNumber;
+		CurrentPlayer = snapshot.CurrentPlayer;
+		Phase = snapshot.Phase;
+		Winner = snapshot.Winner;
+		PlayerOneReachedTarget = snapshot.PlayerOneReachedTarget;
+		PlayerTwoReachedTarget = snapshot.PlayerTwoReachedTarget;
+		PlayerOneTowerHeightPx = snapshot.PlayerOneTowerHeightPx;
+		PlayerTwoTowerHeightPx = snapshot.PlayerTwoTowerHeightPx;
+		CurrentIngredient = snapshot.CurrentIngredient;
+		ClawX = snapshot.ClawX;
+		FallY = snapshot.FallY;
+
+		SyncLayers(PlayerOneLayers, snapshot.PlayerOneLayers);
+		SyncLayers(PlayerTwoLayers, snapshot.PlayerTwoLayers);
+	}
+
+	private static void SyncLayers(
+		ObservableCollection<PlacedLayer> target,
+		IReadOnlyList<PlacedLayer> source)
+	{
+		if (target.Count > source.Count ||
+			(target.Count > 0 && source.Count > 0 && target[0] != source[0]))
+		{
+			target.Clear();
+		}
+
+		for (var i = target.Count ; i < source.Count ; i++)
+		{
+			target.Add(source[i]);
+		}
+	}
+
+	private static SoundEffect MapOutcomeSound(DropOutcome outcome) => outcome switch
+	{
+		DropOutcome.Perfect => SoundEffect.Perfect,
+		DropOutcome.Good => SoundEffect.Good,
+		DropOutcome.Poor => SoundEffect.Poor,
+		DropOutcome.Miss => SoundEffect.Miss,
+		_ => SoundEffect.Good
+	};
+
+	private static string FormatOutcomeText(DropResult result) => result.Outcome switch
+	{
+		DropOutcome.Perfect => $"Идеально! +{result.ScoreDelta}",
+		DropOutcome.Good => $"Хорошо! +{result.ScoreDelta}",
+		DropOutcome.Poor => $"Неровно +{result.ScoreDelta}",
+		DropOutcome.Miss => $"Мимо! {result.ScoreDelta}",
+		_ => string.Empty
+	};
+
+	private static string BuildStatusText(GamePhase phase, PlayerSlot currentPlayer, PlayerSlot? winner)
+	{
+		if (phase == GamePhase.Finished && winner is not null)
+		{
+			return $"Игра окончена — победил {FormatPlayerName(winner.Value)}";
+		}
+
+		return $"Ход: {FormatPlayerName(currentPlayer)}";
+	}
+
+	private static string FormatPlayerName(PlayerSlot player) =>
+		player == PlayerSlot.One ? "Игрок 1" : "Игрок 2";
+
+	public void Dispose()
+	{
+		_disposables.Dispose();
+	}
+
+	private sealed record SessionSnapshot(
+		int PlayerOneScore,
+		int PlayerTwoScore,
+		int RoundNumber,
+		PlayerSlot CurrentPlayer,
+		GamePhase Phase,
+		PlayerSlot? Winner,
+		bool PlayerOneReachedTarget,
+		bool PlayerTwoReachedTarget,
+		double PlayerOneTowerHeightPx,
+		double PlayerTwoTowerHeightPx,
+		PlacedLayer[] PlayerOneLayers,
+		PlacedLayer[] PlayerTwoLayers,
+		Ingredient CurrentIngredient,
+		double ClawX,
+		double FallY);
+}
