@@ -4,9 +4,19 @@ public class GameSession
 {
     private readonly GameConfig _config;
     private readonly IIngredientSource _source;
-    private readonly BurgerStack _stackOne;
-    private readonly BurgerStack _stackTwo;
+    private BurgerStack _stackOne;
+    private BurgerStack _stackTwo;
     private Ingredient _currentIngredient;
+    private GamePhase _phase = GamePhase.Swinging;
+    private PlayerSlot _current = PlayerSlot.One;
+    private int _round = 1;
+    private PlayerSlot? _winner;
+    private double _swingPhase;
+    private readonly int[] _scores = new int[2];
+
+    private double _dropX;
+    private double _fallY;
+    private double _fallVelocity;
 
     public GameSession(GameConfig config, IIngredientSource source)
     {
@@ -17,35 +27,140 @@ public class GameSession
         _stackOne = new BurgerStack(bun);
         _stackTwo = new BurgerStack(bun);
         _currentIngredient = source.Next();
+
     }
 
-    public GamePhase Phase => GamePhase.Swinging;
-    public PlayerSlot CurrentPlayer => PlayerSlot.One;
-    public int RoundNumber => 1;
-    public PlayerSlot? Winner => null;
+    public GamePhase Phase => _phase;
+    public PlayerSlot CurrentPlayer => _current;
+    public int RoundNumber => _round;
+    public PlayerSlot? Winner => _winner;
 
     public Ingredient CurrentIngredient => _currentIngredient;
-    public double ClawX => 0;
-    public double FallY => 0;
+    public double ClawX
+    {
+        get
+        {
+            int h = GetStack(_current).Height;
+            return SwingMath.Amplitude(h, _config) * Math.Sin(_swingPhase);
+        }
+    }
+    public double FallY => _fallY;
 
-    public int GetScore(PlayerSlot p) => 0;
+    public int GetScore(PlayerSlot p) => _scores[(int)p];
     public bool HasReachedTarget(PlayerSlot p) => GetScore(p) >= _config.TargetScore;
     public BurgerStack GetStack(PlayerSlot p) => p == PlayerSlot.One ? _stackOne : _stackTwo;
 
     public void Tick(double dtSeconds)
     {
-        // TODO: качание и падение
+        var stack = GetStack(_current);
+
+        if (_phase == GamePhase.Swinging)
+        {
+            _swingPhase += SwingMath.AngularSpeed(stack.Height, _config) * dtSeconds;
+        }
+        else if (_phase == GamePhase.Falling)
+        {
+            _fallVelocity += _config.Gravity * dtSeconds;
+            _fallY -= _fallVelocity * dtSeconds;
+
+            double landingY = stack.Top.BottomY + stack.Top.Ingredient.Height;
+            if (_fallY <= landingY)
+                Land(stack, landingY);
+        }
     }
 
-    public bool TryDrop() => false;           // TODO
-    public bool TryAdvanceTurn() => false;    // TODO
+    private void Land(BurgerStack stack, double landingY)
+    {
+        var result = stack.ResolveDrop(_current, _currentIngredient, _dropX, _config);
+
+        int i = (int)_current;
+        _scores[i] = Math.Max(0, _scores[i] + result.ScoreDelta);
+
+        _fallY = landingY;
+        _phase = GamePhase.Resolving;
+        Dropped?.Invoke(result);
+    }
+
+    public bool TryDrop()
+    {
+        if (_phase != GamePhase.Swinging)
+            return false;
+
+        var stack = GetStack(_current);
+        _dropX = ClawX;
+        _fallVelocity = 0;
+        _fallY = stack.Top.BottomY + stack.Top.Ingredient.Height + _config.DropStartHeight;
+        _phase = GamePhase.Falling;
+        return true;
+    }
+    public bool TryAdvanceTurn()
+    {
+        if (_phase != GamePhase.Resolving)
+            return false;
+
+        if (_current == PlayerSlot.One)
+        {
+            StartTurn(PlayerSlot.Two);
+            return true;
+        }
+
+        // Ход игрока 2 закончен, значит закончен раунд
+        RoundEnded?.Invoke(_round);
+
+        var winner = DetermineWinner();
+        if (winner != null)
+        {
+            _winner = winner;
+            _phase = GamePhase.Finished;
+            Won?.Invoke(winner.Value);
+            return true;
+        }
+
+        _round++;
+        StartTurn(PlayerSlot.One);
+        return true;
+    }
+
+    private void StartTurn(PlayerSlot player)
+    {
+        _current = player;
+        _swingPhase = 0;
+        _currentIngredient = _source.Next();
+        _phase = GamePhase.Swinging;
+    }
+
+    private PlayerSlot? DetermineWinner()
+    {
+        bool one = HasReachedTarget(PlayerSlot.One);
+        bool two = HasReachedTarget(PlayerSlot.Two);
+
+        if (!one && !two) return null;
+        if (one && !two) return PlayerSlot.One;
+        if (two && !one) return PlayerSlot.Two;
+
+        // Цели достигли оба: побеждает тот, у кого больше очков
+        if (_scores[0] > _scores[1]) return PlayerSlot.One;
+        if (_scores[1] > _scores[0]) return PlayerSlot.Two;
+        return null; // равенство, играем ещё раунд
+    }
 
     public void Restart()
     {
-        // TODO
+        var bun = new Ingredient(IngredientType.Bun, _config.BunWidth, _config.BunHeight);
+        _stackOne = new BurgerStack(bun);
+        _stackTwo = new BurgerStack(bun);
+        Array.Clear(_scores);
+
+        _round = 1;
+        _winner = null;
+        _fallY = 0;
+        _fallVelocity = 0;
+        StartTurn(PlayerSlot.One);
     }
 
     public event Action<DropResult>? Dropped;
     public event Action<int>? RoundEnded;
     public event Action<PlayerSlot>? Won;
+
+    
 }

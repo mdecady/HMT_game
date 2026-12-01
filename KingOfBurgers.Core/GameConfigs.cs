@@ -32,4 +32,7 @@ public class GameConfig
 
     // Падение (px/с²)
     public double Gravity { get; init; } = 900;
+
+    // Высота старта падения над верхом бургера (px)
+    public double DropStartHeight { get; init; } = 300;
 }
