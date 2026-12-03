@@ -62,6 +62,46 @@ public class GameSessionDropTests
     }
 
     [Fact]
+    public void Miss_subtracts_penalty_and_clamps_at_zero()
+    {
+        var s = NewSession(new GameConfig { AmplitudeBase = 500 });
+
+        // Раунд 1: игрок 1 набирает 100 очков, игрок 2 тоже делает ход
+        s.TryDrop();
+        TickUntilResolved(s);
+        s.TryAdvanceTurn();
+        s.TryDrop();
+        TickUntilResolved(s);
+        s.TryAdvanceTurn();
+
+        // Раунд 2: промах игрока 1 -> 100 - 50 = 50
+        s.Tick(0.5);
+        s.TryDrop();
+        TickUntilResolved(s);
+        Assert.Equal(50, s.GetScore(PlayerSlot.One));
+        s.TryAdvanceTurn();
+        s.TryDrop();
+        TickUntilResolved(s);
+        s.TryAdvanceTurn();
+
+        // Раунд 3: второй промах -> 50 - 50 = 0
+        s.Tick(0.5);
+        s.TryDrop();
+        TickUntilResolved(s);
+        Assert.Equal(0, s.GetScore(PlayerSlot.One));
+        s.TryAdvanceTurn();
+        s.TryDrop();
+        TickUntilResolved(s);
+        s.TryAdvanceTurn();
+
+        // Раунд 4: третий промах -> остаётся 0, в минус не уходит
+        s.Tick(0.5);
+        s.TryDrop();
+        TickUntilResolved(s);
+        Assert.Equal(0, s.GetScore(PlayerSlot.One));
+    }
+
+    [Fact]
     public void Claw_stays_frozen_while_falling()
     {
         var s = NewSession();
@@ -71,6 +111,21 @@ public class GameSessionDropTests
 
         s.Tick(0.016);
 
+        Assert.Equal(x, s.ClawX);
+    }
+
+    [Fact]
+    public void Claw_stays_frozen_while_resolving()
+    {
+        var s = NewSession();
+        s.Tick(0.3);
+        s.TryDrop();
+        double x = s.ClawX;
+
+        TickUntilResolved(s);
+
+        Assert.Equal(GamePhase.Resolving, s.Phase);
+        Assert.Equal(1, s.GetStack(PlayerSlot.One).Height);
         Assert.Equal(x, s.ClawX);
     }
 }

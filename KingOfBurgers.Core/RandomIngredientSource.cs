@@ -13,6 +13,10 @@ public class RandomIngredientSource : IIngredientSource
 
     public RandomIngredientSource(GameConfig config, Random? random = null)
     {
+        ArgumentNullException.ThrowIfNull(config);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(config.IngredientMinWidth, config.IngredientMaxWidth);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(config.IngredientMinHeight, config.IngredientMaxHeight);
+
         _config = config;
         _random = random ?? new Random();
     }
