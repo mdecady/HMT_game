@@ -100,6 +100,100 @@ public class GameSessionTurnTests
     }
 
     [Fact]
+    public void Only_player_two_reached_target_wins_at_round_end()
+    {
+        var s = NewSession(new GameConfig { TargetScore = 100, AmplitudeBase = 500 });
+        PlayerSlot? won = null;
+        s.Won += p => won = p;
+
+        s.Tick(0.5);          // игрок 1 промахивается
+        s.TryDrop();
+        Land(s);
+        s.TryAdvanceTurn();
+
+        PerfectTurn(s);       // игрок 2 набирает 100
+
+        Assert.Equal(PlayerSlot.Two, s.Winner);
+        Assert.Equal(PlayerSlot.Two, won);
+        Assert.Equal(GamePhase.Finished, s.Phase);
+    }
+
+    [Fact]
+    public void Both_reached_target_player_one_with_more_points_wins()
+    {
+        var s = NewSession(new GameConfig { TargetScore = 150 });
+
+        // Раунд 1: игрок 1 получает 100, игрок 2 попадает с небольшим смещением (~83 очка)
+        PerfectTurn(s);
+        s.Tick(0.1);
+        s.TryDrop();
+        Land(s);
+        s.TryAdvanceTurn();
+
+        // Раунд 2: оба переходят порог 150 (200 против ~159), побеждает игрок 1
+        PerfectTurn(s);
+        PerfectTurn(s);
+
+        Assert.True(s.HasReachedTarget(PlayerSlot.One));
+        Assert.True(s.HasReachedTarget(PlayerSlot.Two));
+        Assert.True(s.GetScore(PlayerSlot.One) > s.GetScore(PlayerSlot.Two));
+        Assert.Equal(PlayerSlot.One, s.Winner);
+        Assert.Equal(GamePhase.Finished, s.Phase);
+    }
+
+    [Fact]
+    public void Both_reached_target_player_two_with_more_points_wins()
+    {
+        var s = NewSession(new GameConfig { TargetScore = 150 });
+
+        // Раунд 1: игрок 1 попадает с небольшим смещением (~83 очка), игрок 2 получает 100
+        s.Tick(0.1);
+        s.TryDrop();
+        Land(s);
+        s.TryAdvanceTurn();
+        PerfectTurn(s);
+
+        // Раунд 2: оба переходят порог 150 (~159 против 200), побеждает игрок 2
+        PerfectTurn(s);
+        PerfectTurn(s);
+
+        Assert.True(s.HasReachedTarget(PlayerSlot.One));
+        Assert.True(s.HasReachedTarget(PlayerSlot.Two));
+        Assert.True(s.GetScore(PlayerSlot.Two) > s.GetScore(PlayerSlot.One));
+        Assert.Equal(PlayerSlot.Two, s.Winner);
+        Assert.Equal(GamePhase.Finished, s.Phase);
+    }
+
+    [Fact]
+    public void TryDrop_is_rejected_while_resolving()
+    {
+        var s = NewSession();
+        s.TryDrop();
+        Land(s);
+
+        Assert.Equal(GamePhase.Resolving, s.Phase);
+        Assert.False(s.TryDrop());
+    }
+
+    [Fact]
+    public void TryAdvanceTurn_is_rejected_while_falling_and_finished()
+    {
+        var s = NewSession(new GameConfig { TargetScore = 100, AmplitudeBase = 500 });
+        s.TryDrop();
+        Assert.False(s.TryAdvanceTurn());
+
+        Land(s);
+        s.TryAdvanceTurn();
+        s.Tick(0.5);
+        s.TryDrop();
+        Land(s);
+        s.TryAdvanceTurn();
+
+        Assert.Equal(GamePhase.Finished, s.Phase);
+        Assert.False(s.TryAdvanceTurn());
+    }
+
+    [Fact]
     public void Drop_is_rejected_after_game_finished()
     {
         var s = NewSession(new GameConfig { TargetScore = 100, AmplitudeBase = 500 });
@@ -126,6 +220,8 @@ public class GameSessionTurnTests
         Assert.Equal(GamePhase.Swinging, s.Phase);
         Assert.Null(s.Winner);
         Assert.Equal(0, s.GetScore(PlayerSlot.One));
+        Assert.Equal(0, s.GetScore(PlayerSlot.Two));
         Assert.Equal(0, s.GetStack(PlayerSlot.One).Height);
+        Assert.Equal(0, s.GetStack(PlayerSlot.Two).Height);
     }
 }
