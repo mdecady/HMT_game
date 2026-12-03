@@ -5,6 +5,9 @@ public static class ScoreCalculator
     public static (DropOutcome Outcome, int ScoreDelta) Evaluate(
         double offset, double layerWidth, GameConfig config)
     {
+        ArgumentNullException.ThrowIfNull(config);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(layerWidth);
+
         double n = Math.Abs(offset) / (layerWidth / 2);
 
         if (n >= 1)

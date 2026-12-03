@@ -20,6 +20,9 @@ public class GameSession
 
     public GameSession(GameConfig config, IIngredientSource source)
     {
+        ArgumentNullException.ThrowIfNull(config);
+        ArgumentNullException.ThrowIfNull(source);
+
         _config = config;
         _source = source;
 
@@ -27,7 +30,6 @@ public class GameSession
         _stackOne = new BurgerStack(bun);
         _stackTwo = new BurgerStack(bun);
         _currentIngredient = source.Next();
-
     }
 
     public GamePhase Phase => _phase;
@@ -40,6 +42,10 @@ public class GameSession
     {
         get
         {
+            // После сброса клешня остаётся в точке _dropX, чтобы не дёргаться при росте башни
+            if (_phase != GamePhase.Swinging)
+                return _dropX;
+
             int h = GetStack(_current).Height;
             return SwingMath.Amplitude(h, _config) * Math.Sin(_swingPhase);
         }
@@ -52,6 +58,9 @@ public class GameSession
 
     public void Tick(double dtSeconds)
     {
+        if (dtSeconds <= 0 || double.IsNaN(dtSeconds) || double.IsInfinity(dtSeconds))
+            return;
+
         var stack = GetStack(_current);
 
         if (_phase == GamePhase.Swinging)
@@ -125,6 +134,9 @@ public class GameSession
     {
         _current = player;
         _swingPhase = 0;
+        _dropX = 0;
+        _fallY = 0;
+        _fallVelocity = 0;
         _currentIngredient = _source.Next();
         _phase = GamePhase.Swinging;
     }

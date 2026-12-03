@@ -6,6 +6,7 @@ public class BurgerStack
 
     public BurgerStack(Ingredient bun)
     {
+        ArgumentNullException.ThrowIfNull(bun);
         _layers.Add(new PlacedLayer(bun, 0, 0));
     }
 
@@ -22,20 +23,30 @@ public class BurgerStack
     {
         _layers.Add(layer);
     }
+
     internal DropResult ResolveDrop(PlayerSlot player, Ingredient ingredient,
                                     double dropX, GameConfig config)
     {
+        ArgumentNullException.ThrowIfNull(ingredient);
+        ArgumentNullException.ThrowIfNull(config);
+
         double offset = dropX - Top.CenterX;
         var (outcome, delta) = ScoreCalculator.Evaluate(offset, Top.Ingredient.Width, config);
-
-        PlacedLayer? placed = null;
-        if (outcome != DropOutcome.Miss)
-        {
-            double bottomY = Top.BottomY + Top.Ingredient.Height;
-            placed = new PlacedLayer(ingredient, dropX, bottomY);
-            Add(placed);
-        }
+        var placed = TryPlaceLayer(ingredient, dropX, outcome);
 
         return new DropResult(player, outcome, offset, delta, placed);
+    }
+
+    // Изолированное правило размещения: при промахе слой не кладётся.
+    // Если позже понадобится обрезка выступающих краёв — менять нужно только этот метод.
+    private PlacedLayer? TryPlaceLayer(Ingredient ingredient, double dropX, DropOutcome outcome)
+    {
+        if (outcome == DropOutcome.Miss)
+            return null;
+
+        double bottomY = Top.BottomY + Top.Ingredient.Height;
+        var placed = new PlacedLayer(ingredient, dropX, bottomY);
+        Add(placed);
+        return placed;
     }
 }
