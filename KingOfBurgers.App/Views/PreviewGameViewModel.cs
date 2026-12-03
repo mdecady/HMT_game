@@ -1,4 +1,6 @@
-﻿using System.Collections.ObjectModel;
+﻿// ФАЙЛ БОЛЬШЕ НЕ НУЖЕН
+
+using System.Collections.ObjectModel;
 using System.Windows.Input;
 using KingOfBurgers.Core;
 
@@ -38,7 +40,7 @@ public class PreviewGameViewModel
     public ObservableCollection<PlacedLayer> PlayerTwoLayers { get; } = new()
     {
         new PlacedLayer(new Ingredient(IngredientType.Bun, 140, 28), 0, 0),
-        new PlacedLayer(new Ingredient(IngredientType.Letuce, 125, 24), 10, 28),
+        new PlacedLayer(new Ingredient(IngredientType.Lettuce, 125, 24), 10, 28),
     };
 
     public ICommand? DropCommand { get; set; }

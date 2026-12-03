@@ -1,24 +1,46 @@
 ﻿<Window x:Class="KingOfBurgers.App.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         xmlns:views="clr-namespace:KingOfBurgers.App.Views"
         xmlns:converters="clr-namespace:KingOfBurgers.App.Converters"
+        mc:Ignorable="d"
+        d:DataContext="{d:DesignInstance Type=views:PreviewGameViewModel, IsDesignTimeCreatable=True}"
         Title="King of Burgers"
-        Width="1024"
-        Height="700"
-        MinWidth="800"
-        MinHeight="560"
-        Background="#1E1B20">
-
-    <Window.DataContext>
-        <views:PreviewGameViewModel />
-    </Window.DataContext>
+        Width="1060"
+        Height="740"
+        MinWidth="860"
+        MinHeight="600"
+        Background="#1E1B20"
+        PreviewKeyDown="Window_PreviewKeyDown"
+        MouseLeftButtonDown="Window_MouseLeftButtonDown">
 
     <Window.Resources>
-        <!-- Встроенный в WPF конвертер: превращает true в Visible, а false в Collapsed -->
         <BooleanToVisibilityConverter x:Key="BoolToVis" />
-        <!-- Конвертер цвета под каждый IngredientType -->
         <converters:IngredientTypeConverter x:Key="IngredientBrush" />
+
+        <Storyboard x:Key="ShakeSlotOneStoryboard">
+            <DoubleAnimationUsingKeyFrames Storyboard.TargetProperty="(UIElement.RenderTransform).(TranslateTransform.X)">
+                <EasingDoubleKeyFrame KeyTime="0:0:0.00" Value="0" />
+                <EasingDoubleKeyFrame KeyTime="0:0:0.05" Value="-10" />
+                <EasingDoubleKeyFrame KeyTime="0:0:0.10" Value="10" />
+                <EasingDoubleKeyFrame KeyTime="0:0:0.15" Value="-7" />
+                <EasingDoubleKeyFrame KeyTime="0:0:0.20" Value="7" />
+                <EasingDoubleKeyFrame KeyTime="0:0:0.25" Value="0" />
+            </DoubleAnimationUsingKeyFrames>
+        </Storyboard>
+
+        <Storyboard x:Key="ShakeSlotTwoStoryboard">
+            <DoubleAnimationUsingKeyFrames Storyboard.TargetProperty="(UIElement.RenderTransform).(TranslateTransform.X)">
+                <EasingDoubleKeyFrame KeyTime="0:0:0.00" Value="0" />
+                <EasingDoubleKeyFrame KeyTime="0:0:0.05" Value="-10" />
+                <EasingDoubleKeyFrame KeyTime="0:0:0.10" Value="10" />
+                <EasingDoubleKeyFrame KeyTime="0:0:0.15" Value="-7" />
+                <EasingDoubleKeyFrame KeyTime="0:0:0.20" Value="7" />
+                <EasingDoubleKeyFrame KeyTime="0:0:0.25" Value="0" />
+            </DoubleAnimationUsingKeyFrames>
+        </Storyboard>
     </Window.Resources>
 
     <Grid Margin="16">
@@ -26,28 +48,101 @@
         <Border Visibility="{Binding IsMenuVisible, Converter={StaticResource BoolToVis}}"
                 Background="#2B2529"
                 CornerRadius="12"
-                Padding="32"
+                Padding="28"
                 HorizontalAlignment="Center"
                 VerticalAlignment="Center"
-                Width="440">
-            <StackPanel HorizontalAlignment="Center">
+                Width="520"
+                MaxHeight="640">
+            <StackPanel>
                 <TextBlock Text="KING OF BURGERS"
                            FontSize="32"
                            FontWeight="Bold"
                            Foreground="#D24D24"
                            HorizontalAlignment="Center"
-                           Margin="0,0,0,10" />
-                <TextBlock Text="Поочередное приготовление бургера на двоих"
+                           Margin="0,0,0,8" />
+                <TextBlock Text="Поочерёдное приготовление бургера на двоих"
                            FontSize="14"
                            Foreground="#D6C7B2"
                            HorizontalAlignment="Center"
-                           Margin="0,0,0,28" />
-                <Button Content="Новая игра"
-                        Command="{Binding StartGameCommand}"
-                        Padding="24,12"
-                        FontSize="16"
-                        FontWeight="SemiBold"
-                        Cursor="Hand" />
+                           Margin="0,0,0,22" />
+
+                <StackPanel Orientation="Horizontal"
+                            HorizontalAlignment="Center"
+                            Margin="0,0,0,22">
+                    <Button Content="Новая игра"
+                            Command="{Binding StartGameCommand}"
+                            Padding="24,11"
+                            FontSize="16"
+                            FontWeight="SemiBold"
+                            Margin="0,0,12,0"
+                            Cursor="Hand" />
+                    <Button Command="{Binding ToggleMuteCommand}"
+                            Padding="16,11"
+                            FontSize="14"
+                            Cursor="Hand">
+                        <Button.Style>
+                            <Style TargetType="Button">
+                                <Setter Property="Content" Value="Звук: вкл" />
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding IsMuted}" Value="True">
+                                        <Setter Property="Content" Value="Звук: выкл" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Button.Style>
+                    </Button>
+                </StackPanel>
+
+                <TextBlock Text="Последние матчи"
+                           FontSize="15"
+                           FontWeight="SemiBold"
+                           Foreground="#FBBF24"
+                           Margin="0,0,0,8" />
+
+                <Border Background="#1E1B20"
+                        CornerRadius="8"
+                        Padding="10"
+                        MaxHeight="240">
+                    <ScrollViewer VerticalScrollBarVisibility="Auto">
+                        <ItemsControl ItemsSource="{Binding Records}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Border BorderBrush="#3B3338"
+                                            BorderThickness="0,0,0,1"
+                                            Padding="4,6">
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="Auto" />
+                                            </Grid.ColumnDefinitions>
+                                            <StackPanel Grid.Column="0">
+                                                <TextBlock Text="{Binding WinnerName, StringFormat='Победитель: {0}'}"
+                                                           Foreground="#FFFFFF"
+                                                           FontWeight="SemiBold"
+                                                           FontSize="13" />
+                                                <TextBlock Foreground="#B0A395"
+                                                           FontSize="12">
+                                                    <TextBlock.Text>
+                                                        <MultiBinding StringFormat="{}Счёт: {0} — {1} | Раундов: {2}">
+                                                            <Binding Path="PlayerOneScore" />
+                                                            <Binding Path="PlayerTwoScore" />
+                                                            <Binding Path="RoundsPlayed" />
+                                                        </MultiBinding>
+                                                    </TextBlock.Text>
+                                                </TextBlock>
+                                            </StackPanel>
+                                            <TextBlock Grid.Column="1"
+                                                       Text="{Binding PlayedAtUtc, StringFormat='{}{0:dd.MM HH:mm}'}"
+                                                       Foreground="#9C8B7A"
+                                                       FontSize="12"
+                                                       VerticalAlignment="Center" />
+                                        </Grid>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </ScrollViewer>
+                </Border>
             </StackPanel>
         </Border>
 
@@ -58,12 +153,12 @@
                 <RowDefinition Height="*" />
             </Grid.RowDefinitions>
 
-            <!-- Верхняя панель: раунд, ход и счёт обоих игроков -->
+            <!-- Верхняя панель -->
             <Border Grid.Row="0"
                     Background="#2D2D30"
                     CornerRadius="10"
-                    Padding="16,12"
-                    Margin="0,0,0,14">
+                    Padding="16,10"
+                    Margin="0,0,0,12">
                 <Grid>
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*" />
@@ -76,46 +171,83 @@
                         <TextBlock Text="Игрок 1"
                                    FontSize="13"
                                    Foreground="#D6C7B2" />
-                        <TextBlock Text="{Binding PlayerOneScore, StringFormat='Очки: {0}'}"
+                        <TextBlock Foreground="#FF6B4A"
                                    FontSize="20"
-                                   FontWeight="Bold"
-                                   Foreground="#FF0000" />
+                                   FontWeight="Bold">
+                            <TextBlock.Text>
+                                <MultiBinding StringFormat="{}Очки: {0} / {1}">
+                                    <Binding Path="Game.PlayerOneScore" />
+                                    <Binding Path="Game.TargetScore" />
+                                </MultiBinding>
+                            </TextBlock.Text>
+                        </TextBlock>
+                        <TextBlock Text="Цель достигнута, ждём конца раунда"
+                                   Visibility="{Binding Game.PlayerOneReachedTarget, Converter={StaticResource BoolToVis}}"
+                                   Foreground="#FBBF24"
+                                   FontSize="11" />
                     </StackPanel>
 
-                    <!-- Центр: раунд и индикатор текущего хода -->
-                    <StackPanel Grid.Column="1" HorizontalAlignment="Center" Margin="24,0">
-                        <TextBlock Text="{Binding RoundNumber, StringFormat='Раунд {0}'}"
+                    <!-- Центр: раунд, статус, отклик и выход в меню -->
+                    <StackPanel Grid.Column="1"
+                                HorizontalAlignment="Center"
+                                Margin="20,0">
+                        <TextBlock Text="{Binding Game.RoundNumber, StringFormat='Раунд {0}'}"
                                    FontSize="13"
                                    Foreground="#D6C7B2"
                                    HorizontalAlignment="Center" />
                         <Border Background="#3D345D"
                                 CornerRadius="6"
                                 Padding="14,4"
-                                Margin="0,4,0,0">
-                            <TextBlock Text="{Binding StatusText}"
+                                Margin="0,4,0,4">
+                            <TextBlock Text="{Binding Game.StatusText}"
                                        FontSize="16"
                                        FontWeight="Bold"
                                        Foreground="#FFFFFF"
                                        HorizontalAlignment="Center" />
                         </Border>
+                        <TextBlock Text="{Binding Game.LastOutcomeText}"
+                                   FontSize="13"
+                                   FontWeight="SemiBold"
+                                   Foreground="#FBBF24"
+                                   HorizontalAlignment="Center"
+                                   MinHeight="18" />
                     </StackPanel>
 
-                    <!-- Игрок 2 -->
+                    <!-- Игрок 2 + кнопка в меню -->
                     <StackPanel Grid.Column="2" HorizontalAlignment="Right">
-                        <TextBlock Text="Игрок 2"
-                                   FontSize="13"
-                                   Foreground="#D6C7B2"
-                                   HorizontalAlignment="Right" />
-                        <TextBlock Text="{Binding PlayerTwoScore, StringFormat='Очки: {0}'}"
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                            <TextBlock Text="Игрок 2"
+                                       FontSize="13"
+                                       Foreground="#D6C7B2"
+                                       VerticalAlignment="Center"
+                                       Margin="0,0,10,0" />
+                            <Button Content="В меню"
+                                    Command="{Binding ReturnToMenuCommand}"
+                                    Padding="10,4"
+                                    FontSize="12"
+                                    Cursor="Hand" />
+                        </StackPanel>
+                        <TextBlock Foreground="#FF6B4A"
                                    FontSize="20"
                                    FontWeight="Bold"
-                                   Foreground="#FF0000"
+                                   HorizontalAlignment="Right">
+                            <TextBlock.Text>
+                                <MultiBinding StringFormat="{}Очки: {0} / {1}">
+                                    <Binding Path="Game.PlayerTwoScore" />
+                                    <Binding Path="Game.TargetScore" />
+                                </MultiBinding>
+                            </TextBlock.Text>
+                        </TextBlock>
+                        <TextBlock Text="Цель достигнута, ждём конца раунда"
+                                   Visibility="{Binding Game.PlayerTwoReachedTarget, Converter={StaticResource BoolToVis}}"
+                                   Foreground="#FBBF24"
+                                   FontSize="11"
                                    HorizontalAlignment="Right" />
                     </StackPanel>
                 </Grid>
             </Border>
 
-            <!-- Рабочая зона: два слота под бургеры рядом -->
+            <!-- Рабочая зона: два слота -->
             <Grid Grid.Row="1">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*" />
@@ -124,12 +256,28 @@
                 </Grid.ColumnDefinitions>
 
                 <!-- Слот Игрока 1 -->
-                <Border Grid.Column="0"
+                <Border x:Name="SlotOneBorder"
+                        Grid.Column="0"
                         Background="#2D2D30"
                         CornerRadius="10"
-                        BorderBrush="#FBBF24"
                         BorderThickness="2"
                         Padding="12">
+                    <Border.RenderTransform>
+                        <TranslateTransform X="0" Y="0" />
+                    </Border.RenderTransform>
+                    <Border.Style>
+                        <Style TargetType="Border">
+                            <Setter Property="BorderBrush" Value="#4A3F35" />
+                            <Setter Property="Opacity" Value="0.72" />
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding Game.IsPlayerOneActive}" Value="True">
+                                    <Setter Property="BorderBrush" Value="#FBBF24" />
+                                    <Setter Property="Opacity" Value="1.0" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Border.Style>
+
                     <Grid>
                         <Grid.RowDefinitions>
                             <RowDefinition Height="Auto" />
@@ -137,28 +285,27 @@
                         </Grid.RowDefinitions>
 
                         <TextBlock Grid.Row="0"
-                                   Text="Игрок 1 твой ход!"
+                                   Text="Игрок 1"
                                    Foreground="#FBBF24"
                                    FontWeight="SemiBold"
                                    HorizontalAlignment="Center"
                                    Margin="0,0,0,8" />
 
                         <Canvas Grid.Row="1"
-                                Width="320"
-                                Height="420"
+                                Width="340"
+                                Height="460"
                                 HorizontalAlignment="Center"
                                 VerticalAlignment="Bottom">
-                            <!-- Клешня и текущий ингредиент вверху -->
-                            <StackPanel Canvas.Left="160"
+                            <!-- Клешня и ингредиент вместе, центр в 170 -->
+                            <StackPanel Canvas.Left="170"
                                         Canvas.Top="12"
-                                        HorizontalAlignment="Center">
+                                        Visibility="{Binding Game.IsPlayerOneActive, Converter={StaticResource BoolToVis}}">
                                 <StackPanel.RenderTransform>
-                                    <TranslateTransform X="{Binding ClawX}" Y="0" />
+                                    <TranslateTransform X="{Binding Game.ClawX}" Y="0" />
                                 </StackPanel.RenderTransform>
 
-                                <!-- Трос и корпус клешни с двумя захватами -->
                                 <Rectangle Width="4"
-                                           Height="20"
+                                           Height="18"
                                            Fill="#D6C7B2"
                                            HorizontalAlignment="Center" />
                                 <Border Width="44"
@@ -166,29 +313,20 @@
                                         CornerRadius="4"
                                         Background="#B0A395"
                                         HorizontalAlignment="Center" />
-                                <Grid Width="54" Height="12" Margin="0,-2,0,0">
-                                    <Border Width="6"
-                                            Height="12"
-                                            CornerRadius="2"
-                                            Background="#B0A395"
-                                            HorizontalAlignment="Left" />
-                                    <Border Width="6"
-                                            Height="12"
-                                            CornerRadius="2"
-                                            Background="#B0A395"
-                                            HorizontalAlignment="Right" />
+                                <Grid Width="54" Height="10" Margin="0,-2,0,0">
+                                    <Border Width="6" Height="10" CornerRadius="2" Background="#B0A395" HorizontalAlignment="Left" />
+                                    <Border Width="6" Height="10" CornerRadius="2" Background="#B0A395" HorizontalAlignment="Right" />
                                 </Grid>
 
-                                <!-- Текущий ингредиент -->
-                                <Border Width="{Binding CurrentIngredient.Width}"
-                                        Height="{Binding CurrentIngredient.Height}"
+                                <Border Width="{Binding Game.CurrentIngredient.Width}"
+                                        Height="{Binding Game.CurrentIngredient.Height}"
                                         Margin="0,2,0,0"
                                         CornerRadius="6"
-                                        Background="{Binding CurrentIngredient.Type, Converter={StaticResource IngredientBrush}}"
+                                        Background="{Binding Game.CurrentIngredient.Type, Converter={StaticResource IngredientBrush}}"
                                         BorderBrush="#1E1B20"
                                         BorderThickness="1.5"
                                         HorizontalAlignment="Center">
-                                    <TextBlock Text="{Binding CurrentIngredient.Type}"
+                                    <TextBlock Text="{Binding Game.CurrentIngredient.Type}"
                                                Foreground="#1E1B20"
                                                FontSize="11"
                                                FontWeight="Bold"
@@ -197,18 +335,18 @@
                                 </Border>
                             </StackPanel>
 
-                            <!-- Тарелка внизу -->
+                            <!-- Тарелка внизу (центр = 170, ширина = 180 -> Left = 80) -->
                             <Border Canvas.Bottom="0"
-                                    Canvas.Left="70"
+                                    Canvas.Left="80"
                                     Width="180"
                                     Height="14"
                                     CornerRadius="7"
                                     Background="#8D99AE" />
 
-                            <!-- Стопка уложенных слоев из PlayerOneLayers прямо над тарелкой -->
-                            <ItemsControl ItemsSource="{Binding PlayerOneLayers}"
+                            <!-- Стопка уложенных слоёв над тарелкой -->
+                            <ItemsControl ItemsSource="{Binding Game.PlayerOneLayers}"
                                           Canvas.Bottom="14"
-                                          Canvas.Left="160"
+                                          Canvas.Left="170"
                                           Width="0"
                                           Height="0">
                                 <ItemsControl.ItemsPanel>
@@ -218,19 +356,19 @@
                                 </ItemsControl.ItemsPanel>
                                 <ItemsControl.ItemContainerStyle>
                                     <Style TargetType="ContentPresenter">
-                                        <Setter Property="Canvas.Bottom" Value="{Binding Y}" />
-                                        <Setter Property="Canvas.Left" Value="{Binding OffsetX}" />
+                                        <Setter Property="Canvas.Bottom" Value="{Binding BottomY}" />
+                                        <Setter Property="Canvas.Left" Value="{Binding CenterX}" />
                                     </Style>
                                 </ItemsControl.ItemContainerStyle>
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate>
                                         <Border Width="{Binding Ingredient.Width}"
                                                 Height="{Binding Ingredient.Height}"
-                                                Margin="{Binding Ingredient.Width, StringFormat='-{0}/2,0,0,0'}"
                                                 CornerRadius="7"
                                                 Background="{Binding Ingredient.Type, Converter={StaticResource IngredientBrush}}"
                                                 BorderBrush="#1E1B20"
-                                                BorderThickness="1.5">
+                                                BorderThickness="1.5"
+                                                Loaded="LayerBorder_Loaded">
                                             <TextBlock Text="{Binding Ingredient.Type}"
                                                        Foreground="#1E1B20"
                                                        FontSize="11"
@@ -246,12 +384,28 @@
                 </Border>
 
                 <!-- Слот Игрока 2 -->
-                <Border Grid.Column="2"
-                        Background="#262226"
+                <Border x:Name="SlotTwoBorder"
+                        Grid.Column="2"
+                        Background="#2D2D30"
                         CornerRadius="10"
-                        BorderBrush="#4A3F35"
                         BorderThickness="2"
                         Padding="12">
+                    <Border.RenderTransform>
+                        <TranslateTransform X="0" Y="0" />
+                    </Border.RenderTransform>
+                    <Border.Style>
+                        <Style TargetType="Border">
+                            <Setter Property="BorderBrush" Value="#4A3F35" />
+                            <Setter Property="Opacity" Value="0.72" />
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding Game.IsPlayerTwoActive}" Value="True">
+                                    <Setter Property="BorderBrush" Value="#FBBF24" />
+                                    <Setter Property="Opacity" Value="1.0" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Border.Style>
+
                     <Grid>
                         <Grid.RowDefinitions>
                             <RowDefinition Height="Auto" />
@@ -260,28 +414,67 @@
 
                         <TextBlock Grid.Row="0"
                                    Text="Игрок 2"
-                                   Foreground="#9C8B7A"
+                                   Foreground="#FBBF24"
                                    FontWeight="SemiBold"
                                    HorizontalAlignment="Center"
                                    Margin="0,0,0,8" />
 
                         <Canvas Grid.Row="1"
-                                Width="320"
-                                Height="420"
+                                Width="340"
+                                Height="460"
                                 HorizontalAlignment="Center"
                                 VerticalAlignment="Bottom">
+                            <!-- Клешня и ингредиент для Игрока 2 -->
+                            <StackPanel Canvas.Left="170"
+                                        Canvas.Top="12"
+                                        Visibility="{Binding Game.IsPlayerTwoActive, Converter={StaticResource BoolToVis}}">
+                                <StackPanel.RenderTransform>
+                                    <TranslateTransform X="{Binding Game.ClawX}" Y="0" />
+                                </StackPanel.RenderTransform>
+
+                                <Rectangle Width="4"
+                                           Height="18"
+                                           Fill="#D6C7B2"
+                                           HorizontalAlignment="Center" />
+                                <Border Width="44"
+                                        Height="10"
+                                        CornerRadius="4"
+                                        Background="#B0A395"
+                                        HorizontalAlignment="Center" />
+                                <Grid Width="54" Height="10" Margin="0,-2,0,0">
+                                    <Border Width="6" Height="10" CornerRadius="2" Background="#B0A395" HorizontalAlignment="Left" />
+                                    <Border Width="6" Height="10" CornerRadius="2" Background="#B0A395" HorizontalAlignment="Right" />
+                                </Grid>
+
+                                <Border Width="{Binding Game.CurrentIngredient.Width}"
+                                        Height="{Binding Game.CurrentIngredient.Height}"
+                                        Margin="0,2,0,0"
+                                        CornerRadius="6"
+                                        Background="{Binding Game.CurrentIngredient.Type, Converter={StaticResource IngredientBrush}}"
+                                        BorderBrush="#1E1B20"
+                                        BorderThickness="1.5"
+                                        HorizontalAlignment="Center">
+                                    <TextBlock Text="{Binding Game.CurrentIngredient.Type}"
+                                               Foreground="#1E1B20"
+                                               FontSize="11"
+                                               FontWeight="Bold"
+                                               HorizontalAlignment="Center"
+                                               VerticalAlignment="Center" />
+                                </Border>
+                            </StackPanel>
+
                             <!-- Тарелка внизу -->
                             <Border Canvas.Bottom="0"
-                                    Canvas.Left="70"
+                                    Canvas.Left="80"
                                     Width="180"
                                     Height="14"
                                     CornerRadius="7"
                                     Background="#8D99AE" />
 
-                            <!-- Стопка уложенных слоев из PlayerTwoLayers прямо над тарелкой -->
-                            <ItemsControl ItemsSource="{Binding PlayerTwoLayers}"
+                            <!-- Стопка уложенных слоёв над тарелкой -->
+                            <ItemsControl ItemsSource="{Binding Game.PlayerTwoLayers}"
                                           Canvas.Bottom="14"
-                                          Canvas.Left="160"
+                                          Canvas.Left="170"
                                           Width="0"
                                           Height="0">
                                 <ItemsControl.ItemsPanel>
@@ -291,19 +484,19 @@
                                 </ItemsControl.ItemsPanel>
                                 <ItemsControl.ItemContainerStyle>
                                     <Style TargetType="ContentPresenter">
-                                        <Setter Property="Canvas.Bottom" Value="{Binding Y}" />
-                                        <Setter Property="Canvas.Left" Value="{Binding OffsetX}" />
+                                        <Setter Property="Canvas.Bottom" Value="{Binding BottomY}" />
+                                        <Setter Property="Canvas.Left" Value="{Binding CenterX}" />
                                     </Style>
                                 </ItemsControl.ItemContainerStyle>
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate>
                                         <Border Width="{Binding Ingredient.Width}"
                                                 Height="{Binding Ingredient.Height}"
-                                                Margin="{Binding Ingredient.Width, StringFormat='-{0}/2,0,0,0'}"
                                                 CornerRadius="7"
                                                 Background="{Binding Ingredient.Type, Converter={StaticResource IngredientBrush}}"
                                                 BorderBrush="#1E1B20"
-                                                BorderThickness="1.5">
+                                                BorderThickness="1.5"
+                                                Loaded="LayerBorder_Loaded">
                                             <TextBlock Text="{Binding Ingredient.Type}"
                                                        Foreground="#1E1B20"
                                                        FontSize="11"
@@ -321,39 +514,43 @@
         </Grid>
 
         <!-- ЭКРАН ПОБЕДЫ -->
-        <Border Visibility="{Binding IsVictoryVisible, Converter={StaticResource BoolToVis}}"
+        <Border Visibility="{Binding Game.IsFinished, Converter={StaticResource BoolToVis}}"
                 Background="#2B2529"
+                BorderBrush="#FBBF24"
+                BorderThickness="1.5"
                 CornerRadius="12"
                 Padding="32"
                 HorizontalAlignment="Center"
                 VerticalAlignment="Center"
                 Width="440">
             <StackPanel HorizontalAlignment="Center">
-                <TextBlock Text="{Binding WinnerText}"
+                <TextBlock Text="{Binding Game.WinnerText}"
                            FontSize="28"
                            FontWeight="Bold"
                            Foreground="#D24D24"
                            HorizontalAlignment="Center"
+                           TextAlignment="Center"
+                           TextWrapping="Wrap"
                            Margin="0,0,0,16" />
-                <TextBlock Text="{Binding PlayerOneScore, StringFormat='Игрок 1: {0} очков'}"
+                <TextBlock Text="{Binding Game.PlayerOneScore, StringFormat='Игрок 1: {0} очков'}"
                            FontSize="16"
                            Foreground="#FFFFFF"
                            HorizontalAlignment="Center"
                            Margin="0,0,0,6" />
-                <TextBlock Text="{Binding PlayerTwoScore, StringFormat='Игрок 2: {0} очков'}"
+                <TextBlock Text="{Binding Game.PlayerTwoScore, StringFormat='Игрок 2: {0} очков'}"
                            FontSize="16"
                            Foreground="#FFFFFF"
                            HorizontalAlignment="Center"
                            Margin="0,0,0,24" />
                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
                     <Button Content="Реванш"
-                            Command="{Binding RestartCommand}"
+                            Command="{Binding Game.RestartCommand}"
                             Padding="18,10"
                             FontSize="15"
                             Margin="0,0,12,0"
                             Cursor="Hand" />
                     <Button Content="В меню"
-                            Command="{Binding BackToMenuCommand}"
+                            Command="{Binding ReturnToMenuCommand}"
                             Padding="18,10"
                             FontSize="15"
                             Cursor="Hand" />
