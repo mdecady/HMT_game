@@ -24,7 +24,8 @@ public partial class App : Application
 			session,
 			soundService,
 			scoreStorage,
-			targetScore: config.TargetScore);
+			targetScore: config.TargetScore,
+			dropStartHeight: config.DropStartHeight);
 
 		var mainWindow = new MainWindow
 		{
