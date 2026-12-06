@@ -24,7 +24,8 @@ public sealed class MainViewModel : ReactiveObject, IDisposable
 		GameSession session,
 		ISoundService soundService,
 		IScoreStorage scoreStorage,
-		int targetScore = 1000)
+		int targetScore = 1000,
+		double dropStartHeight = 300)
 	{
 		ArgumentNullException.ThrowIfNull(session);
 		_soundService = soundService ?? throw new ArgumentNullException(nameof(soundService));
@@ -37,7 +38,8 @@ public sealed class MainViewModel : ReactiveObject, IDisposable
 				_soundService,
 				_scoreStorage,
 				onReturnToMenu: ShowMenu,
-				targetScore: targetScore)
+				targetScore: targetScore,
+				dropStartHeight: dropStartHeight)
 			.DisposeWith(_disposables);
 
 		_isGameVisible = this.WhenAnyValue(x => x.IsMenuVisible)

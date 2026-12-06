@@ -38,6 +38,7 @@ public sealed class GameViewModel : ReactiveObject, IDisposable
 	private Ingredient _currentIngredient = default!;
 	private double _clawX;
 	private double _fallY;
+	private double _fallProgress;
 	private DropResult? _lastDropResult;
 	private string _lastOutcomeText = string.Empty;
 
@@ -54,13 +55,15 @@ public sealed class GameViewModel : ReactiveObject, IDisposable
 		ISoundService soundService,
 		IScoreStorage scoreStorage,
 		Action? onReturnToMenu = null,
-		int targetScore = 1000)
+		int targetScore = 1000,
+		double dropStartHeight = 300)
 	{
 		_session = session ?? throw new ArgumentNullException(nameof(session));
 		_soundService = soundService ?? throw new ArgumentNullException(nameof(soundService));
 		_scoreStorage = scoreStorage ?? throw new ArgumentNullException(nameof(scoreStorage));
 		_onReturnToMenu = onReturnToMenu;
 		TargetScore = targetScore;
+		DropStartHeight = dropStartHeight;
 
 		_loopDisposable.DisposeWith(_disposables);
 		_advanceTurnDisposable.DisposeWith(_disposables);
@@ -122,6 +125,7 @@ public sealed class GameViewModel : ReactiveObject, IDisposable
 	}
 
 	public int TargetScore { get; }
+	public double DropStartHeight { get; }
 
 	public int PlayerOneScore
 	{
@@ -199,6 +203,12 @@ public sealed class GameViewModel : ReactiveObject, IDisposable
 	{
 		get => _fallY;
 		private set => this.RaiseAndSetIfChanged(ref _fallY, value);
+	}
+
+	public double FallProgress
+	{
+		get => _fallProgress;
+		private set => this.RaiseAndSetIfChanged(ref _fallProgress, value);
 	}
 
 	public DropResult? LastDropResult
@@ -394,6 +404,8 @@ public sealed class GameViewModel : ReactiveObject, IDisposable
 	{
 		var stackOne = _session.GetStack(PlayerSlot.One);
 		var stackTwo = _session.GetStack(PlayerSlot.Two);
+		var activeStack = _session.CurrentPlayer == PlayerSlot.One ? stackOne : stackTwo;
+		var fallProgress = CalculateFallProgress(_session.Phase, _session.FallY, activeStack);
 
 		return new SessionSnapshot(
 			_session.GetScore(PlayerSlot.One),
@@ -410,7 +422,25 @@ public sealed class GameViewModel : ReactiveObject, IDisposable
 			stackTwo.Layers.ToArray(),
 			_session.CurrentIngredient,
 			_session.ClawX,
-			_session.FallY);
+			_session.FallY,
+			fallProgress);
+	}
+
+	private double CalculateFallProgress(GamePhase phase, double fallY, BurgerStack activeStack)
+	{
+		if (phase == GamePhase.Resolving)
+		{
+			return 1.0;
+		}
+
+		if (phase != GamePhase.Falling || DropStartHeight <= 0)
+		{
+			return 0.0;
+		}
+
+		var landingY = activeStack.Top.BottomY + activeStack.Top.Ingredient.Height;
+		var remaining = fallY - landingY;
+		return Math.Clamp(1.0 - (remaining / DropStartHeight), 0.0, 1.0);
 	}
 
 	private void ApplySnapshot(SessionSnapshot snapshot)
@@ -428,6 +458,7 @@ public sealed class GameViewModel : ReactiveObject, IDisposable
 		CurrentIngredient = snapshot.CurrentIngredient;
 		ClawX = snapshot.ClawX;
 		FallY = snapshot.FallY;
+		FallProgress = snapshot.FallProgress;
 
 		SyncLayers(PlayerOneLayers, snapshot.PlayerOneLayers);
 		SyncLayers(PlayerTwoLayers, snapshot.PlayerTwoLayers);
@@ -500,5 +531,6 @@ public sealed class GameViewModel : ReactiveObject, IDisposable
 		PlacedLayer[] PlayerTwoLayers,
 		Ingredient CurrentIngredient,
 		double ClawX,
-		double FallY);
+		double FallY,
+		double FallProgress);
 }
