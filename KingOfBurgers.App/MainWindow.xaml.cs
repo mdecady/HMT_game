@@ -14,7 +14,6 @@ namespace KingOfBurgers.App;
 public partial class MainWindow : Window
 {
     private const double PlateHeight = 14.0;
-    private const double DefaultDropStartHeight = 300.0;
     private const double CameraStartHeight = 210.0;
     private const double MaxCameraDropY = 140.0;
 
@@ -109,7 +108,7 @@ public partial class MainWindow : Window
     private void OnGamePropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
         if (e.PropertyName is not (
-            nameof(GameViewModel.FallY) or
+            nameof(GameViewModel.FallProgress) or
             nameof(GameViewModel.IsFalling) or
             nameof(GameViewModel.Phase) or
             nameof(GameViewModel.CurrentPlayer) or
@@ -208,14 +207,6 @@ public partial class MainWindow : Window
             return;
         }
 
-        if (game.Phase == GamePhase.Swinging && !game.IsFalling)
-        {
-            currentOffsetY = 0.0;
-            missAnimating = false;
-            ResetSingleIngredientVisual(ingredient, dropTransform);
-            return;
-        }
-
         if (!game.IsFalling)
         {
             bool isMiss = game.LastDropResult?.Outcome == DropOutcome.Miss;
@@ -227,6 +218,14 @@ public partial class MainWindow : Window
                     missAnimating = true;
                     AnimateMissFall(clawGroup, ingredient, dropTransform, currentOffsetY);
                 }
+                return;
+            }
+
+            if (game.Phase == GamePhase.Swinging)
+            {
+                currentOffsetY = 0.0;
+                missAnimating = false;
+                ResetSingleIngredientVisual(ingredient, dropTransform);
                 return;
             }
 
@@ -260,7 +259,7 @@ public partial class MainWindow : Window
             maxTravelY = Math.Max(0.0, targetBottom - baseIngredientBottom);
         }
 
-        double progress = CalculateFallProgress(game.FallY, towerHeight);
+        double progress = Math.Clamp(game.FallProgress, 0.0, 1.0);
         currentOffsetY = maxTravelY * progress;
         dropTransform.Y = currentOffsetY;
     }
@@ -315,12 +314,7 @@ public partial class MainWindow : Window
         ingredient.BeginAnimation(UIElement.OpacityProperty, fadeAnim);
     }
 
-    private static double CalculateFallProgress(double fallY, double towerHeight)
-    {
-        double startY = Math.Max(DefaultDropStartHeight, towerHeight + 1.0);
-        double span = Math.Max(1.0, startY - towerHeight);
-        return Math.Clamp((startY - fallY) / span, 0.0, 1.0);
-    }
+
 
     private void LayerBorder_Loaded(object sender, RoutedEventArgs e)
     {
