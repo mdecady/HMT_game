@@ -14,11 +14,16 @@ namespace KingOfBurgers.App;
 public partial class MainWindow : Window
 {
     private const double PlateHeight = 14.0;
-    private const double DefaultDropStartHeight = 300.0;
+    private const double CameraStartHeight = 210.0;
+    private const double MaxCameraDropY = 140.0;
 
     private MainViewModel? _viewModel;
     private double _slotOneDropOffsetY;
     private double _slotTwoDropOffsetY;
+    private double _slotOneCameraOffsetY;
+    private double _slotTwoCameraOffsetY;
+    private bool _slotOneMissAnimating;
+    private bool _slotTwoMissAnimating;
 
     public MainWindow()
     {
@@ -37,7 +42,7 @@ public partial class MainWindow : Window
         }
 
         _viewModel = e.NewValue as MainViewModel;
-        ResetDropOffsets();
+        ResetDropState();
 
         if (_viewModel is not null)
         {
@@ -71,23 +76,43 @@ public partial class MainWindow : Window
         }
     }
 
-    private void ResetDropOffsets()
+    private void ResetDropState()
     {
         _slotOneDropOffsetY = 0.0;
         _slotTwoDropOffsetY = 0.0;
-        SlotOneIngredientDropTransform.Y = 0.0;
-        SlotTwoIngredientDropTransform.Y = 0.0;
-        SlotOneIngredient.Visibility = Visibility.Visible;
-        SlotTwoIngredient.Visibility = Visibility.Visible;
+        _slotOneCameraOffsetY = 0.0;
+        _slotTwoCameraOffsetY = 0.0;
+        _slotOneMissAnimating = false;
+        _slotTwoMissAnimating = false;
+
+        SlotOneCameraTransform.BeginAnimation(TranslateTransform.YProperty, null);
+        SlotTwoCameraTransform.BeginAnimation(TranslateTransform.YProperty, null);
+        SlotOneCameraTransform.Y = 0.0; //сдвиг камеры
+        SlotTwoCameraTransform.Y = 0.0; 
+
+        ResetSingleIngredientVisual(SlotOneIngredient, SlotOneIngredientDropTransform);
+        ResetSingleIngredientVisual(SlotTwoIngredient, SlotTwoIngredientDropTransform);
+    }
+
+    private static void ResetSingleIngredientVisual(
+        FrameworkElement ingredient,
+        TranslateTransform dropTransform)
+    {
+        dropTransform.BeginAnimation(TranslateTransform.YProperty, null);
+        ingredient.BeginAnimation(UIElement.OpacityProperty, null);
+        dropTransform.Y = 0.0;
+        ingredient.Opacity = 1.0;
+        ingredient.Visibility = Visibility.Visible;
     }
 
     private void OnGamePropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
         if (e.PropertyName is not (
-            nameof(GameViewModel.FallY) or
+            nameof(GameViewModel.FallProgress) or
             nameof(GameViewModel.IsFalling) or
             nameof(GameViewModel.Phase) or
             nameof(GameViewModel.CurrentPlayer) or
+            nameof(GameViewModel.LastDropResult) or
             nameof(GameViewModel.PlayerOneTowerHeightPx) or
             nameof(GameViewModel.PlayerTwoTowerHeightPx)))
         {
@@ -100,13 +125,25 @@ public partial class MainWindow : Window
             if (game is null)
                 return;
 
+            double slotOneCameraY = UpdateCameraOffset(
+                game.PlayerOneTowerHeightPx,
+                SlotOneCameraTransform,
+                ref _slotOneCameraOffsetY);
+
+            double slotTwoCameraY = UpdateCameraOffset(
+                game.PlayerTwoTowerHeightPx,
+                SlotTwoCameraTransform,
+                ref _slotTwoCameraOffsetY);
+
             UpdateIngredientDrop(
                 game,
                 PlayerSlot.One,
                 SlotOneClawGroup,
                 SlotOneIngredient,
                 SlotOneIngredientDropTransform,
-                ref _slotOneDropOffsetY);
+                slotOneCameraY,
+                ref _slotOneDropOffsetY,
+                ref _slotOneMissAnimating);
 
             UpdateIngredientDrop(
                 game,
@@ -114,42 +151,93 @@ public partial class MainWindow : Window
                 SlotTwoClawGroup,
                 SlotTwoIngredient,
                 SlotTwoIngredientDropTransform,
-                ref _slotTwoDropOffsetY);
+                slotTwoCameraY,
+                ref _slotTwoDropOffsetY,
+                ref _slotTwoMissAnimating);
         });
     }
 
+    private static double UpdateCameraOffset(
+        double towerHeight,
+        TranslateTransform cameraTransform,
+        ref double currentCameraY)
+    {
+        double targetCameraY = CalculateCameraOffsetY(towerHeight);
+
+        if (Math.Abs(targetCameraY - currentCameraY) > 0.1)
+        {
+            currentCameraY = targetCameraY;
+
+            var anim = new DoubleAnimation
+            {
+                To = targetCameraY,
+                Duration = TimeSpan.FromMilliseconds(220),
+                EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
+            };
+
+            cameraTransform.BeginAnimation(TranslateTransform.YProperty, anim);
+        }
+
+        return targetCameraY;
+    }
+
+    private static double CalculateCameraOffsetY(double towerHeight)
+    {
+        if (towerHeight <= CameraStartHeight)
+            return 0.0;
+
+        return Math.Clamp(towerHeight - CameraStartHeight, 0.0, MaxCameraDropY);
+    }
+
     private static void UpdateIngredientDrop(
-    GameViewModel game,
-    PlayerSlot slot,
-    FrameworkElement clawGroup,
-    FrameworkElement ingredient,
-    TranslateTransform dropTransform,
-    ref double currentOffsetY)
+        GameViewModel game,
+        PlayerSlot slot,
+        FrameworkElement clawGroup,
+        FrameworkElement ingredient,
+        TranslateTransform dropTransform,
+        double cameraOffsetY,
+        ref double currentOffsetY,
+        ref bool missAnimating)
     {
         if (game.CurrentPlayer != slot)
         {
             currentOffsetY = 0.0;
-            dropTransform.Y = 0.0;
-            ingredient.Visibility = Visibility.Visible;
-            return;
-        }
-
-        if (game.Phase == GamePhase.Swinging && !game.IsFalling)
-        {
-            currentOffsetY = 0.0;
-            dropTransform.Y = 0.0;
-            ingredient.Visibility = Visibility.Visible;
+            missAnimating = false;
+            ResetSingleIngredientVisual(ingredient, dropTransform);
             return;
         }
 
         if (!game.IsFalling)
         {
-            // в фазе Resolving -завершении падения, скрыть падающий элемент (не дублировал в стопке слой)
+            bool isMiss = game.LastDropResult?.Outcome == DropOutcome.Miss;
+
+            if (isMiss && game.Phase == GamePhase.Resolving)
+            {
+                if (!missAnimating)
+                {
+                    missAnimating = true;
+                    AnimateMissFall(clawGroup, ingredient, dropTransform, currentOffsetY);
+                }
+                return;
+            }
+
+            if (game.Phase == GamePhase.Swinging)
+            {
+                currentOffsetY = 0.0;
+                missAnimating = false;
+                ResetSingleIngredientVisual(ingredient, dropTransform);
+                return;
+            }
+
             ingredient.Visibility = Visibility.Collapsed;
             dropTransform.Y = currentOffsetY;
             return;
         }
-        
+
+        missAnimating = false;
+        dropTransform.BeginAnimation(TranslateTransform.YProperty, null);
+        ingredient.BeginAnimation(UIElement.OpacityProperty, null);
+        ingredient.Opacity = 1.0;
         ingredient.Visibility = Visibility.Visible;
 
         var canvas = FindParent<Canvas>(clawGroup);
@@ -166,21 +254,67 @@ public partial class MainWindow : Window
                 .Transform(new Point(0, ingredient.ActualHeight))
                 .Y - currentOffsetY;
 
-            double targetBottom = canvas.ActualHeight - PlateHeight - towerHeight;
+            // сдвиг камеры опускает башню вниз на cameraOffsetY (точка посадки смещается ниже)
+            double targetBottom = canvas.ActualHeight - PlateHeight - towerHeight + cameraOffsetY;
             maxTravelY = Math.Max(0.0, targetBottom - baseIngredientBottom);
         }
 
-        double progress = CalculateFallProgress(game.FallY, towerHeight);
+        double progress = Math.Clamp(game.FallProgress, 0.0, 1.0);
         currentOffsetY = maxTravelY * progress;
         dropTransform.Y = currentOffsetY;
     }
 
-    private static double CalculateFallProgress(double fallY, double towerHeight)
+    private static void AnimateMissFall(
+        FrameworkElement clawGroup,
+        FrameworkElement ingredient,
+        TranslateTransform dropTransform,
+        double currentOffsetY)
     {
-        double startY = Math.Max(DefaultDropStartHeight, towerHeight + 1.0);
-        double span = Math.Max(1.0, startY - towerHeight);
-        return Math.Clamp((startY - fallY) / span, 0.0, 1.0);
+        ingredient.Visibility = Visibility.Visible;
+        ingredient.Opacity = 1.0;
+
+        double missTargetY = currentOffsetY + 140.0;
+        var canvas = FindParent<Canvas>(clawGroup);
+
+        if (canvas is not null && canvas.ActualHeight > 0 && ingredient.IsLoaded)
+        {
+            double currentTop = ingredient
+                .TransformToAncestor(canvas)
+                .Transform(new Point(0, 0))
+                .Y;
+
+            double extraToBottom = Math.Max(60.0, canvas.ActualHeight - currentTop + ingredient.ActualHeight + 30.0);
+            missTargetY = currentOffsetY + extraToBottom;
+        }
+
+        var duration = TimeSpan.FromMilliseconds(350);
+
+        var moveAnim = new DoubleAnimation
+        {
+            From = currentOffsetY,
+            To = missTargetY,
+            Duration = duration,
+            EasingFunction = new QuadraticEase { EasingMode = EasingMode.EaseIn }
+        };
+
+        var fadeAnim = new DoubleAnimation
+        {
+            From = 1.0,
+            To = 0.0,
+            BeginTime = TimeSpan.FromMilliseconds(120),
+            Duration = TimeSpan.FromMilliseconds(230)
+        };
+
+        moveAnim.Completed += (_, _) =>
+        {
+            ingredient.Visibility = Visibility.Collapsed;
+        };
+
+        dropTransform.BeginAnimation(TranslateTransform.YProperty, moveAnim);
+        ingredient.BeginAnimation(UIElement.OpacityProperty, fadeAnim);
     }
+
+
 
     private void LayerBorder_Loaded(object sender, RoutedEventArgs e)
     {
