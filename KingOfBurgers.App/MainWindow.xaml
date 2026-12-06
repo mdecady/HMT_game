@@ -296,16 +296,20 @@
                                 Height="460"
                                 HorizontalAlignment="Center"
                                 VerticalAlignment="Bottom">
-                            <!-- Клешня и ингредиент вместе, центр в 170 -->
-                            <StackPanel x:Name="SlotOneClawGroup"
+                            <!-- Клешня и ингредиент -->
+                             <StackPanel x:Name="SlotOneClawGroup"
                                         Canvas.Left="170"
                                         Canvas.Top="12"
+                                        SizeChanged="ClawGroup_SizeChanged"
                                         Visibility="{Binding Game.IsPlayerOneActive, Converter={StaticResource BoolToVis}}">
-                                <StackPanel.RenderTransform>
-                                    <TranslateTransform x:Name="SlotOneClawTransform" X="{Binding Game.ClawX}" Y="0" />
-                                </StackPanel.RenderTransform>
+                                 <StackPanel.RenderTransform>
+                                     <TransformGroup>
+                                         <TranslateTransform x:Name="SlotOneClawCenterTransform" X="0" Y="0" />
+                                         <TranslateTransform x:Name="SlotOneClawTransform" X="{Binding Game.ClawX}" Y="0" />
+                                     </TransformGroup>
+                                 </StackPanel.RenderTransform>
 
-                                <Rectangle Width="4"
+                                    <Rectangle Width="4"
                                            Height="18"
                                            Fill="#D6C7B2"
                                            HorizontalAlignment="Center" />
@@ -340,7 +344,7 @@
                                 </Border>
                             </StackPanel>
 
-                            <!-- Тарелка внизу (центр = 170, ширина = 180 -> Left = 80) -->
+                            <!-- Тарелка внизу -->
                             <Border Canvas.Bottom="0"
                                     Canvas.Left="80"
                                     Width="180"
@@ -433,9 +437,13 @@
                             <StackPanel x:Name="SlotTwoClawGroup"
                                         Canvas.Left="170"
                                         Canvas.Top="12"
+                                        SizeChanged="ClawGroup_SizeChanged"
                                         Visibility="{Binding Game.IsPlayerTwoActive, Converter={StaticResource BoolToVis}}">
                                 <StackPanel.RenderTransform>
-                                    <TranslateTransform x:Name="SlotTwoClawTransform" X="{Binding Game.ClawX}" Y="0" />
+                                    <TransformGroup>
+                                        <TranslateTransform x:Name="SlotTwoClawCenterTransform" X="0" Y="0" />
+                                        <TranslateTransform x:Name="SlotTwoClawTransform" X="{Binding Game.ClawX}" Y="0" />
+                                    </TransformGroup>
                                 </StackPanel.RenderTransform>
 
                                 <Rectangle Width="4"
