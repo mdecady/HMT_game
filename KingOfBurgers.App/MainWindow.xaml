@@ -20,8 +20,14 @@
         <BooleanToVisibilityConverter x:Key="BoolToVis" />
         <converters:IngredientTypeConverter x:Key="IngredientBrush" />
 
+        <LinearGradientBrush x:Key="PlateTrapezoidBrush" StartPoint="0,0" EndPoint="0,1">
+            <GradientStop Color="#E2E8F0" Offset="0.0" />
+            <GradientStop Color="#94A3B8" Offset="0.55" />
+            <GradientStop Color="#475569" Offset="1.0" />
+        </LinearGradientBrush>
+
         <Storyboard x:Key="ShakeSlotOneStoryboard">
-            <DoubleAnimationUsingKeyFrames Storyboard.TargetProperty="(UIElement.RenderTransform).(TranslateTransform.X)">
+            <DoubleAnimationUsingKeyFrames Storyboard.TargetProperty="(UIElement.RenderTransform).(TransformGroup.Children)[2].(TranslateTransform.X)">
                 <EasingDoubleKeyFrame KeyTime="0:0:0.00" Value="0" />
                 <EasingDoubleKeyFrame KeyTime="0:0:0.05" Value="-10" />
                 <EasingDoubleKeyFrame KeyTime="0:0:0.10" Value="10" />
@@ -32,7 +38,7 @@
         </Storyboard>
 
         <Storyboard x:Key="ShakeSlotTwoStoryboard">
-            <DoubleAnimationUsingKeyFrames Storyboard.TargetProperty="(UIElement.RenderTransform).(TranslateTransform.X)">
+            <DoubleAnimationUsingKeyFrames Storyboard.TargetProperty="(UIElement.RenderTransform).(TransformGroup.Children)[2].(TranslateTransform.X)">
                 <EasingDoubleKeyFrame KeyTime="0:0:0.00" Value="0" />
                 <EasingDoubleKeyFrame KeyTime="0:0:0.05" Value="-10" />
                 <EasingDoubleKeyFrame KeyTime="0:0:0.10" Value="10" />
@@ -155,9 +161,11 @@
 
             <!-- Верхняя панель -->
             <Border Grid.Row="0"
-                    Background="#2D2D30"
-                    CornerRadius="10"
-                    Padding="16,10"
+                    Background="#2A211E"
+                    BorderBrush="#3C2100"
+                    BorderThickness="1"
+                    CornerRadius="12"
+                    Padding="18,10"
                     Margin="0,0,0,12">
                 <Grid>
                     <Grid.ColumnDefinitions>
@@ -170,8 +178,8 @@
                     <StackPanel Grid.Column="0" HorizontalAlignment="Left">
                         <TextBlock Text="Игрок 1"
                                    FontSize="13"
-                                   Foreground="#D6C7B2" />
-                        <TextBlock Foreground="#FF6B4A"
+                                   Foreground="#E6D5C1" />
+                        <TextBlock Foreground="#FF7A45"
                                    FontSize="20"
                                    FontWeight="Bold">
                             <TextBlock.Text>
@@ -193,24 +201,50 @@
                                 Margin="20,0">
                         <TextBlock Text="{Binding Game.RoundNumber, StringFormat='Раунд {0}'}"
                                    FontSize="13"
-                                   Foreground="#D6C7B2"
+                                   Foreground="#E6D5C1"
                                    HorizontalAlignment="Center" />
-                        <Border Background="#3D345D"
-                                CornerRadius="6"
-                                Padding="14,4"
+                        <Border Background="#472D24"
+                                BorderBrush="#D97736"
+                                BorderThickness="1"
+                                CornerRadius="8"
+                                Padding="16,4"
                                 Margin="0,4,0,4">
                             <TextBlock Text="{Binding Game.StatusText}"
                                        FontSize="16"
                                        FontWeight="Bold"
-                                       Foreground="#FFFFFF"
+                                       Foreground="#FFF7ED"
                                        HorizontalAlignment="Center" />
                         </Border>
-                        <TextBlock Text="{Binding Game.LastOutcomeText}"
-                                   FontSize="13"
-                                   FontWeight="SemiBold"
-                                   Foreground="#FBBF24"
-                                   HorizontalAlignment="Center"
-                                   MinHeight="18" />
+                        <Border Background="#362620"
+                                CornerRadius="6"
+                                Padding="10,2"
+                                HorizontalAlignment="Center">
+                            <TextBlock Text="{Binding Game.LastOutcomeText}"
+                                       FontSize="13"
+                                       FontWeight="Bold"
+                                       HorizontalAlignment="Center"
+                                       MinHeight="18">
+                                <TextBlock.Style>
+                                    <Style TargetType="TextBlock">
+                                        <Setter Property="Foreground" Value="#FBBF24" />
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding Game.LastDropResult.Outcome}" Value="Perfect">
+                                                <Setter Property="Foreground" Value="#16A34A" />
+                                            </DataTrigger>
+                                            <DataTrigger Binding="{Binding Game.LastDropResult.Outcome}" Value="Good">
+                                                <Setter Property="Foreground" Value="#55ED55" />
+                                            </DataTrigger>
+                                            <DataTrigger Binding="{Binding Game.LastDropResult.Outcome}" Value="Poor">
+                                                <Setter Property="Foreground" Value="#F97316" />
+                                            </DataTrigger>
+                                            <DataTrigger Binding="{Binding Game.LastDropResult.Outcome}" Value="Miss">
+                                                <Setter Property="Foreground" Value="#FF1E1E" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </TextBlock.Style>
+                            </TextBlock>
+                        </Border>
                     </StackPanel>
 
                     <!-- Игрок 2 + кнопка в меню -->
@@ -218,7 +252,7 @@
                         <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
                             <TextBlock Text="Игрок 2"
                                        FontSize="13"
-                                       Foreground="#D6C7B2"
+                                       Foreground="#E6D5C1"
                                        VerticalAlignment="Center"
                                        Margin="0,0,10,0" />
                             <Button Content="В меню"
@@ -227,7 +261,7 @@
                                     FontSize="12"
                                     Cursor="Hand" />
                         </StackPanel>
-                        <TextBlock Foreground="#FF6B4A"
+                        <TextBlock Foreground="#FF7A45"
                                    FontSize="20"
                                    FontWeight="Bold"
                                    HorizontalAlignment="Right">
@@ -255,25 +289,65 @@
                     <ColumnDefinition Width="*" />
                 </Grid.ColumnDefinitions>
 
-                <!-- Слот Игрока 1 -->
+                <!-- СЛОТ ИГРОКА 1 -->
                 <Border x:Name="SlotOneBorder"
                         Grid.Column="0"
                         Background="#2D2D30"
                         CornerRadius="10"
                         BorderThickness="2"
                         Padding="12"
-                        ClipToBounds="True">
+                        ClipToBounds="True"
+                        RenderTransformOrigin="0.5,0.5">
                     <Border.RenderTransform>
-                        <TranslateTransform X="0" Y="0" />
+                        <TransformGroup>
+                            <ScaleTransform ScaleX="1.0" ScaleY="1.0" />
+                            <TranslateTransform X="0" Y="0" />
+                            <TranslateTransform X="0" Y="0" />
+                        </TransformGroup>
                     </Border.RenderTransform>
                     <Border.Style>
                         <Style TargetType="Border">
-                            <Setter Property="BorderBrush" Value="#4A3F35" />
-                            <Setter Property="Opacity" Value="0.72" />
+                            <Setter Property="BorderBrush" Value="#050505" />
+                            <Setter Property="Opacity" Value="0.42" />
                             <Style.Triggers>
                                 <DataTrigger Binding="{Binding Game.IsPlayerOneActive}" Value="True">
-                                    <Setter Property="BorderBrush" Value="#FBBF24" />
-                                    <Setter Property="Opacity" Value="1.0" />
+                                    <Setter Property="BorderBrush" Value="#FFFFFF" />
+                                    <DataTrigger.EnterActions>
+                                        <BeginStoryboard>
+                                            <Storyboard>
+                                                <DoubleAnimation Storyboard.TargetProperty="Opacity"
+                                                                 To="1.0"
+                                                                 Duration="0:0:0.22" />
+                                                <DoubleAnimation Storyboard.TargetProperty="(UIElement.RenderTransform).(TransformGroup.Children)[0].(ScaleTransform.ScaleX)"
+                                                                 To="1.0"
+                                                                 Duration="0:0:0.22" />
+                                                <DoubleAnimation Storyboard.TargetProperty="(UIElement.RenderTransform).(TransformGroup.Children)[0].(ScaleTransform.ScaleY)"
+                                                                 To="1.0"
+                                                                 Duration="0:0:0.22" />
+                                                <DoubleAnimation Storyboard.TargetProperty="(UIElement.RenderTransform).(TransformGroup.Children)[1].(TranslateTransform.Y)"
+                                                                 To="0"
+                                                                 Duration="0:0:0.22" />
+                                            </Storyboard>
+                                        </BeginStoryboard>
+                                    </DataTrigger.EnterActions>
+                                    <DataTrigger.ExitActions>
+                                        <BeginStoryboard>
+                                            <Storyboard>
+                                                <DoubleAnimation Storyboard.TargetProperty="Opacity"
+                                                                 To="0.42"
+                                                                 Duration="0:0:0.22" />
+                                                <DoubleAnimation Storyboard.TargetProperty="(UIElement.RenderTransform).(TransformGroup.Children)[0].(ScaleTransform.ScaleX)"
+                                                                 To="0.92"
+                                                                 Duration="0:0:0.22" />
+                                                <DoubleAnimation Storyboard.TargetProperty="(UIElement.RenderTransform).(TransformGroup.Children)[0].(ScaleTransform.ScaleY)"
+                                                                 To="0.92"
+                                                                 Duration="0:0:0.22" />
+                                                <DoubleAnimation Storyboard.TargetProperty="(UIElement.RenderTransform).(TransformGroup.Children)[1].(TranslateTransform.Y)"
+                                                                 To="10"
+                                                                 Duration="0:0:0.22" />
+                                            </Storyboard>
+                                        </BeginStoryboard>
+                                    </DataTrigger.ExitActions>
                                 </DataTrigger>
                             </Style.Triggers>
                         </Style>
@@ -287,7 +361,7 @@
 
                         <TextBlock Grid.Row="0"
                                    Text="Игрок 1"
-                                   Foreground="#FBBF24"
+                                   Foreground="#FFFFFF"
                                    FontWeight="SemiBold"
                                    HorizontalAlignment="Center"
                                    Margin="0,0,0,8" />
@@ -302,18 +376,44 @@
                             <!-- Клешня и ингредиент -->
                             <StackPanel x:Name="SlotOneClawGroup"
                                         Canvas.Left="170"
-                                        Canvas.Top="12"
-                                        SizeChanged="ClawGroup_SizeChanged"
-                                        Visibility="{Binding Game.IsPlayerOneActive, Converter={StaticResource BoolToVis}}">
+                                        Canvas.Top="0"
+                                        SizeChanged="ClawGroup_SizeChanged">
                                 <StackPanel.RenderTransform>
                                     <TransformGroup>
                                         <TranslateTransform x:Name="SlotOneClawCenterTransform" X="0" Y="0" />
-                                        <TranslateTransform x:Name="SlotOneClawTransform" X="{Binding Game.ClawX}" Y="0" />
+                                        <TranslateTransform x:Name="SlotOneClawTransform" X="0" Y="0" />
                                     </TransformGroup>
                                 </StackPanel.RenderTransform>
+                                <StackPanel.Style>
+                                    <Style TargetType="StackPanel">
+                                        <Setter Property="Opacity" Value="0.35" />
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding Game.IsPlayerOneActive}" Value="True">
+                                                <DataTrigger.EnterActions>
+                                                    <BeginStoryboard>
+                                                        <Storyboard>
+                                                            <DoubleAnimation Storyboard.TargetProperty="Opacity"
+                                                                             To="1.0"
+                                                                             Duration="0:0:0.20" />
+                                                        </Storyboard>
+                                                    </BeginStoryboard>
+                                                </DataTrigger.EnterActions>
+                                                <DataTrigger.ExitActions>
+                                                    <BeginStoryboard>
+                                                        <Storyboard>
+                                                            <DoubleAnimation Storyboard.TargetProperty="Opacity"
+                                                                             To="0.35"
+                                                                             Duration="0:0:0.20" />
+                                                        </Storyboard>
+                                                    </BeginStoryboard>
+                                                </DataTrigger.ExitActions>
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </StackPanel.Style>
 
                                 <Rectangle Width="4"
-                                           Height="18"
+                                           Height="10"
                                            Fill="#D6C7B2"
                                            HorizontalAlignment="Center" />
                                 <Border Width="44"
@@ -355,13 +455,13 @@
                                     <TranslateTransform x:Name="SlotOneCameraTransform" X="0" Y="0" />
                                 </Canvas.RenderTransform>
 
-                                <!-- Тарелка внизу -->
-                                <Border Canvas.Bottom="0"
-                                        Canvas.Left="80"
-                                        Width="180"
-                                        Height="14"
-                                        CornerRadius="7"
-                                        Background="#8D99AE" />
+                                <!-- Перевёрнутая тарелка-трапеция со скруглёнными краями -->
+                                <Path Canvas.Bottom="0"
+                                      Canvas.Left="76"
+                                      Data="M 6,0 L 182,0 Q 188,0 185,5 L 178,11 Q 175,14 170,14 L 18,14 Q 13,14 10,11 L 3,5 Q 0,0 6,0 Z"
+                                      Fill="{StaticResource PlateTrapezoidBrush}"
+                                      Stroke="#334155"
+                                      StrokeThickness="1" />
 
                                 <!-- Стопка уложенных слоёв над тарелкой -->
                                 <ItemsControl ItemsSource="{Binding Game.PlayerOneLayers}"
@@ -404,25 +504,65 @@
                     </Grid>
                 </Border>
 
-                <!-- Слот Игрока 2 -->
+                <!-- СЛОТ ИГРОКА 2 -->
                 <Border x:Name="SlotTwoBorder"
                         Grid.Column="2"
                         Background="#2D2D30"
                         CornerRadius="10"
                         BorderThickness="2"
                         Padding="12"
-                        ClipToBounds="True">
+                        ClipToBounds="True"
+                        RenderTransformOrigin="0.5,0.5">
                     <Border.RenderTransform>
-                        <TranslateTransform X="0" Y="0" />
+                        <TransformGroup>
+                            <ScaleTransform ScaleX="0.92" ScaleY="0.92" />
+                            <TranslateTransform X="0" Y="10" />
+                            <TranslateTransform X="0" Y="0" />
+                        </TransformGroup>
                     </Border.RenderTransform>
                     <Border.Style>
                         <Style TargetType="Border">
-                            <Setter Property="BorderBrush" Value="#4A3F35" />
-                            <Setter Property="Opacity" Value="0.72" />
+                            <Setter Property="BorderBrush" Value="#050505" />
+                            <Setter Property="Opacity" Value="0.42" />
                             <Style.Triggers>
                                 <DataTrigger Binding="{Binding Game.IsPlayerTwoActive}" Value="True">
-                                    <Setter Property="BorderBrush" Value="#FBBF24" />
-                                    <Setter Property="Opacity" Value="1.0" />
+                                    <Setter Property="BorderBrush" Value="#FFFFFF" />
+                                    <DataTrigger.EnterActions>
+                                        <BeginStoryboard>
+                                            <Storyboard>
+                                                <DoubleAnimation Storyboard.TargetProperty="Opacity"
+                                                                 To="1.0"
+                                                                 Duration="0:0:0.22" />
+                                                <DoubleAnimation Storyboard.TargetProperty="(UIElement.RenderTransform).(TransformGroup.Children)[0].(ScaleTransform.ScaleX)"
+                                                                 To="1.0"
+                                                                 Duration="0:0:0.22" />
+                                                <DoubleAnimation Storyboard.TargetProperty="(UIElement.RenderTransform).(TransformGroup.Children)[0].(ScaleTransform.ScaleY)"
+                                                                 To="1.0"
+                                                                 Duration="0:0:0.22" />
+                                                <DoubleAnimation Storyboard.TargetProperty="(UIElement.RenderTransform).(TransformGroup.Children)[1].(TranslateTransform.Y)"
+                                                                 To="0"
+                                                                 Duration="0:0:0.22" />
+                                            </Storyboard>
+                                        </BeginStoryboard>
+                                    </DataTrigger.EnterActions>
+                                    <DataTrigger.ExitActions>
+                                        <BeginStoryboard>
+                                            <Storyboard>
+                                                <DoubleAnimation Storyboard.TargetProperty="Opacity"
+                                                                 To="0.42"
+                                                                 Duration="0:0:0.22" />
+                                                <DoubleAnimation Storyboard.TargetProperty="(UIElement.RenderTransform).(TransformGroup.Children)[0].(ScaleTransform.ScaleX)"
+                                                                 To="0.92"
+                                                                 Duration="0:0:0.22" />
+                                                <DoubleAnimation Storyboard.TargetProperty="(UIElement.RenderTransform).(TransformGroup.Children)[0].(ScaleTransform.ScaleY)"
+                                                                 To="0.92"
+                                                                 Duration="0:0:0.22" />
+                                                <DoubleAnimation Storyboard.TargetProperty="(UIElement.RenderTransform).(TransformGroup.Children)[1].(TranslateTransform.Y)"
+                                                                 To="10"
+                                                                 Duration="0:0:0.22" />
+                                            </Storyboard>
+                                        </BeginStoryboard>
+                                    </DataTrigger.ExitActions>
                                 </DataTrigger>
                             </Style.Triggers>
                         </Style>
@@ -436,7 +576,7 @@
 
                         <TextBlock Grid.Row="0"
                                    Text="Игрок 2"
-                                   Foreground="#FBBF24"
+                                   Foreground="#FFFFFF"
                                    FontWeight="SemiBold"
                                    HorizontalAlignment="Center"
                                    Margin="0,0,0,8" />
@@ -447,22 +587,48 @@
                                 HorizontalAlignment="Center"
                                 VerticalAlignment="Bottom"
                                 ClipToBounds="True">
-                            
+
                             <!-- Клешня и ингредиент для Игрока 2 -->
                             <StackPanel x:Name="SlotTwoClawGroup"
                                         Canvas.Left="170"
-                                        Canvas.Top="12"
-                                        SizeChanged="ClawGroup_SizeChanged"
-                                        Visibility="{Binding Game.IsPlayerTwoActive, Converter={StaticResource BoolToVis}}">
+                                        Canvas.Top="0"
+                                        SizeChanged="ClawGroup_SizeChanged">
                                 <StackPanel.RenderTransform>
                                     <TransformGroup>
                                         <TranslateTransform x:Name="SlotTwoClawCenterTransform" X="0" Y="0" />
-                                        <TranslateTransform x:Name="SlotTwoClawTransform" X="{Binding Game.ClawX}" Y="0" />
+                                        <TranslateTransform x:Name="SlotTwoClawTransform" X="0" Y="0" />
                                     </TransformGroup>
                                 </StackPanel.RenderTransform>
+                                <StackPanel.Style>
+                                    <Style TargetType="StackPanel">
+                                        <Setter Property="Opacity" Value="0.35" />
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding Game.IsPlayerTwoActive}" Value="True">
+                                                <DataTrigger.EnterActions>
+                                                    <BeginStoryboard>
+                                                        <Storyboard>
+                                                            <DoubleAnimation Storyboard.TargetProperty="Opacity"
+                                                                             To="1.0"
+                                                                             Duration="0:0:0.20" />
+                                                        </Storyboard>
+                                                    </BeginStoryboard>
+                                                </DataTrigger.EnterActions>
+                                                <DataTrigger.ExitActions>
+                                                    <BeginStoryboard>
+                                                        <Storyboard>
+                                                            <DoubleAnimation Storyboard.TargetProperty="Opacity"
+                                                                             To="0.35"
+                                                                             Duration="0:0:0.20" />
+                                                        </Storyboard>
+                                                    </BeginStoryboard>
+                                                </DataTrigger.ExitActions>
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </StackPanel.Style>
 
                                 <Rectangle Width="4"
-                                           Height="18"
+                                           Height="10"
                                            Fill="#D6C7B2"
                                            HorizontalAlignment="Center" />
                                 <Border Width="44"
@@ -504,13 +670,13 @@
                                     <TranslateTransform x:Name="SlotTwoCameraTransform" X="0" Y="0" />
                                 </Canvas.RenderTransform>
 
-                                <!-- Тарелка внизу -->
-                                <Border Canvas.Bottom="0"
-                                        Canvas.Left="80"
-                                        Width="180"
-                                        Height="14"
-                                        CornerRadius="7"
-                                        Background="#8D99AE" />
+                                <!-- Перевёрнутая тарелка-трапеция со скруглёнными краями -->
+                                <Path Canvas.Bottom="0"
+                                      Canvas.Left="76"
+                                      Data="M 6,0 L 182,0 Q 188,0 185,5 L 178,11 Q 175,14 170,14 L 18,14 Q 13,14 10,11 L 3,5 Q 0,0 6,0 Z"
+                                      Fill="{StaticResource PlateTrapezoidBrush}"
+                                      Stroke="#334155"
+                                      StrokeThickness="1" />
 
                                 <!-- Стопка уложенных слоёв над тарелкой -->
                                 <ItemsControl ItemsSource="{Binding Game.PlayerTwoLayers}"
