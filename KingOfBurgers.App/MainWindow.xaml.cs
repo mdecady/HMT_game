@@ -88,7 +88,9 @@ public partial class MainWindow : Window
         SlotOneCameraTransform.BeginAnimation(TranslateTransform.YProperty, null);
         SlotTwoCameraTransform.BeginAnimation(TranslateTransform.YProperty, null);
         SlotOneCameraTransform.Y = 0.0; //сдвиг камеры
-        SlotTwoCameraTransform.Y = 0.0; 
+        SlotTwoCameraTransform.Y = 0.0;
+        SlotOneClawTransform.X = 0.0;
+        SlotTwoClawTransform.X = 0.0;
 
         ResetSingleIngredientVisual(SlotOneIngredient, SlotOneIngredientDropTransform);
         ResetSingleIngredientVisual(SlotTwoIngredient, SlotTwoIngredientDropTransform);
@@ -114,7 +116,10 @@ public partial class MainWindow : Window
             nameof(GameViewModel.CurrentPlayer) or
             nameof(GameViewModel.LastDropResult) or
             nameof(GameViewModel.PlayerOneTowerHeightPx) or
-            nameof(GameViewModel.PlayerTwoTowerHeightPx)))
+            nameof(GameViewModel.PlayerTwoTowerHeightPx) or
+            nameof(GameViewModel.ClawX) or
+            nameof(GameViewModel.IsPlayerOneActive) or  
+            nameof(GameViewModel.IsPlayerTwoActive)))
         {
             return;
         }
@@ -124,6 +129,16 @@ public partial class MainWindow : Window
             var game = _viewModel?.Game;
             if (game is null)
                 return;
+
+            if (game.IsPlayerOneActive)
+            {
+                SlotOneClawTransform.X = game.ClawX;
+            }
+
+            if (game.IsPlayerTwoActive)
+            {
+                SlotTwoClawTransform.X = game.ClawX;
+            }
 
             double slotOneCameraY = UpdateCameraOffset(
                 game.PlayerOneTowerHeightPx,
