@@ -14,6 +14,7 @@ public sealed class GameViewModel : ReactiveObject, IDisposable
 {
 	private const double MaxDeltaSeconds = 0.05;
 	private static readonly TimeSpan TurnAdvanceDelay = TimeSpan.FromMilliseconds(700);
+	private static readonly TimeSpan VictoryOverlayDelay = TimeSpan.FromMilliseconds(1100);
 
 	private readonly GameSession _session;
 	private readonly ISoundService _soundService;
@@ -24,6 +25,7 @@ public sealed class GameViewModel : ReactiveObject, IDisposable
 	private readonly CompositeDisposable _disposables = new();
 	private readonly SerialDisposable _loopDisposable = new();
 	private readonly SerialDisposable _advanceTurnDisposable = new();
+	private readonly SerialDisposable _victoryOverlayDisposable = new();
 
 	private int _playerOneScore;
 	private int _playerTwoScore;
@@ -31,24 +33,32 @@ public sealed class GameViewModel : ReactiveObject, IDisposable
 	private PlayerSlot _currentPlayer;
 	private GamePhase _phase;
 	private PlayerSlot? _winner;
+	private PlayerSlot? _collapsedPlayer;
+	private bool _isVictoryOverlayVisible;
 	private bool _playerOneReachedTarget;
 	private bool _playerTwoReachedTarget;
 	private double _playerOneTowerHeightPx;
 	private double _playerTwoTowerHeightPx;
+	private double _playerOneLeanRatio;
+	private double _playerTwoLeanRatio;
 	private Ingredient _currentIngredient = default!;
 	private double _clawX;
 	private double _fallY;
 	private double _fallProgress;
 	private DropResult? _lastDropResult;
 	private string _lastOutcomeText = string.Empty;
+	private string _playerOneName = "Игрок 1";
+	private string _playerTwoName = "Игрок 2";
 
 	private readonly ObservableAsPropertyHelper<bool> _isPlayerOneActive;
 	private readonly ObservableAsPropertyHelper<bool> _isPlayerTwoActive;
 	private readonly ObservableAsPropertyHelper<bool> _isFalling;
 	private readonly ObservableAsPropertyHelper<bool> _isFinished;
 	private readonly ObservableAsPropertyHelper<bool> _canDrop;
+	private readonly ObservableAsPropertyHelper<bool> _isTowerCollapsed;
 	private readonly ObservableAsPropertyHelper<string> _statusText;
 	private readonly ObservableAsPropertyHelper<string> _winnerText;
+	private readonly ObservableAsPropertyHelper<string> _victoryReasonText;
 
 	public GameViewModel(
 		GameSession session,
@@ -67,6 +77,7 @@ public sealed class GameViewModel : ReactiveObject, IDisposable
 
 		_loopDisposable.DisposeWith(_disposables);
 		_advanceTurnDisposable.DisposeWith(_disposables);
+		_victoryOverlayDisposable.DisposeWith(_disposables);
 
 		_isPlayerOneActive = this.WhenAnyValue(x => x.CurrentPlayer)
 			.Select(p => p == PlayerSlot.One)
@@ -93,14 +104,37 @@ public sealed class GameViewModel : ReactiveObject, IDisposable
 			.ToProperty(this, x => x.CanDrop)
 			.DisposeWith(_disposables);
 
-		_statusText = this.WhenAnyValue(x => x.Phase, x => x.CurrentPlayer, x => x.Winner)
-			.Select(state => BuildStatusText(state.Item1, state.Item2, state.Item3))
+		_isTowerCollapsed = this.WhenAnyValue(x => x.CollapsedPlayer)
+			.Select(player => player is not null)
+			.ToProperty(this, x => x.IsTowerCollapsed)
+			.DisposeWith(_disposables);
+
+		_statusText = this.WhenAnyValue(
+				x => x.Phase,
+				x => x.CurrentPlayer,
+				x => x.Winner,
+				x => x.PlayerOneName,
+				x => x.PlayerTwoName)
+			.Select(_ => BuildStatusText())
 			.ToProperty(this, x => x.StatusText)
 			.DisposeWith(_disposables);
 
-		_winnerText = this.WhenAnyValue(x => x.Winner)
-			.Select(w => w is null ? string.Empty : $"Победил {FormatPlayerName(w.Value)}!")
+		_winnerText = this.WhenAnyValue(
+				x => x.Winner,
+				x => x.PlayerOneName,
+				x => x.PlayerTwoName)
+			.Select(state => state.Item1 is null
+				? string.Empty
+				: $"Победил {FormatPlayerName(state.Item1.Value)}!")
 			.ToProperty(this, x => x.WinnerText)
+			.DisposeWith(_disposables);
+
+		_victoryReasonText = this.WhenAnyValue(
+				x => x.CollapsedPlayer,
+				x => x.PlayerOneName,
+				x => x.PlayerTwoName)
+			.Select(_ => BuildVictoryReasonText())
+			.ToProperty(this, x => x.VictoryReasonText)
 			.DisposeWith(_disposables);
 
 		DropCommand = ReactiveCommand.Create(ExecuteDrop).DisposeWith(_disposables);
@@ -115,6 +149,13 @@ public sealed class GameViewModel : ReactiveObject, IDisposable
 			.DisposeWith(_disposables);
 
 		Observable.FromEvent<PlayerSlot>(
+				handler => _session.TowerCollapsed += handler,
+				handler => _session.TowerCollapsed -= handler)
+			.ObserveOn(RxApp.MainThreadScheduler)
+			.Subscribe(OnTowerCollapsed)
+			.DisposeWith(_disposables);
+
+		Observable.FromEvent<PlayerSlot>(
 				handler => _session.Won += handler,
 				handler => _session.Won -= handler)
 			.ObserveOn(RxApp.MainThreadScheduler)
@@ -126,6 +167,18 @@ public sealed class GameViewModel : ReactiveObject, IDisposable
 
 	public int TargetScore { get; }
 	public double DropStartHeight { get; }
+
+	public string PlayerOneName
+	{
+		get => _playerOneName;
+		private set => this.RaiseAndSetIfChanged(ref _playerOneName, value);
+	}
+
+	public string PlayerTwoName
+	{
+		get => _playerTwoName;
+		private set => this.RaiseAndSetIfChanged(ref _playerTwoName, value);
+	}
 
 	public int PlayerOneScore
 	{
@@ -163,6 +216,18 @@ public sealed class GameViewModel : ReactiveObject, IDisposable
 		private set => this.RaiseAndSetIfChanged(ref _winner, value);
 	}
 
+	public PlayerSlot? CollapsedPlayer
+	{
+		get => _collapsedPlayer;
+		private set => this.RaiseAndSetIfChanged(ref _collapsedPlayer, value);
+	}
+
+	public bool IsVictoryOverlayVisible
+	{
+		get => _isVictoryOverlayVisible;
+		private set => this.RaiseAndSetIfChanged(ref _isVictoryOverlayVisible, value);
+	}
+
 	public bool PlayerOneReachedTarget
 	{
 		get => _playerOneReachedTarget;
@@ -185,6 +250,18 @@ public sealed class GameViewModel : ReactiveObject, IDisposable
 	{
 		get => _playerTwoTowerHeightPx;
 		private set => this.RaiseAndSetIfChanged(ref _playerTwoTowerHeightPx, value);
+	}
+
+	public double PlayerOneLeanRatio
+	{
+		get => _playerOneLeanRatio;
+		private set => this.RaiseAndSetIfChanged(ref _playerOneLeanRatio, value);
+	}
+
+	public double PlayerTwoLeanRatio
+	{
+		get => _playerTwoLeanRatio;
+		private set => this.RaiseAndSetIfChanged(ref _playerTwoLeanRatio, value);
 	}
 
 	public Ingredient CurrentIngredient
@@ -228,8 +305,10 @@ public sealed class GameViewModel : ReactiveObject, IDisposable
 	public bool IsFalling => _isFalling.Value;
 	public bool IsFinished => _isFinished.Value;
 	public bool CanDrop => _canDrop.Value;
+	public bool IsTowerCollapsed => _isTowerCollapsed.Value;
 	public string StatusText => _statusText.Value;
 	public string WinnerText => _winnerText.Value;
+	public string VictoryReasonText => _victoryReasonText.Value;
 
 	public ObservableCollection<PlacedLayer> PlayerOneLayers { get; } = new();
 	public ObservableCollection<PlacedLayer> PlayerTwoLayers { get; } = new();
@@ -239,6 +318,12 @@ public sealed class GameViewModel : ReactiveObject, IDisposable
 	public ReactiveCommand<Unit, Unit> ReturnToMenuCommand { get; }
 
 	public event Action<PlayerSlot>? InvalidActionOccurred;
+
+	public void SetPlayerNames(string playerOneName, string playerTwoName)
+	{
+		PlayerOneName = string.IsNullOrWhiteSpace(playerOneName) ? "Игрок 1" : playerOneName.Trim();
+		PlayerTwoName = string.IsNullOrWhiteSpace(playerTwoName) ? "Игрок 2" : playerTwoName.Trim();
+	}
 
 	public void StartLoop()
 	{
@@ -259,6 +344,8 @@ public sealed class GameViewModel : ReactiveObject, IDisposable
 	{
 		_loopDisposable.Disposable = Disposable.Empty;
 		_advanceTurnDisposable.Disposable = Disposable.Empty;
+		_victoryOverlayDisposable.Disposable = Disposable.Empty;
+		IsVictoryOverlayVisible = false;
 		lock (_sessionLock)
 		{
 			_tickWatch.Stop();
@@ -309,6 +396,8 @@ public sealed class GameViewModel : ReactiveObject, IDisposable
 	private void ExecuteRestart()
 	{
 		_advanceTurnDisposable.Disposable = Disposable.Empty;
+		_victoryOverlayDisposable.Disposable = Disposable.Empty;
+		IsVictoryOverlayVisible = false;
 
 		SessionSnapshot snapshot;
 		lock (_sessionLock)
@@ -338,9 +427,19 @@ public sealed class GameViewModel : ReactiveObject, IDisposable
 
 		ApplySnapshot(CaptureSnapshot());
 
-		_advanceTurnDisposable.Disposable = Observable
-			.Timer(TurnAdvanceDelay, RxApp.MainThreadScheduler)
-			.Subscribe(_ => AdvanceTurn());
+		if (_session.Phase == GamePhase.Resolving)
+		{
+			_advanceTurnDisposable.Disposable = Observable
+				.Timer(TurnAdvanceDelay, RxApp.MainThreadScheduler)
+				.Subscribe(_ => AdvanceTurn());
+		}
+	}
+
+	private void OnTowerCollapsed(PlayerSlot collapsedPlayer)
+	{
+		_advanceTurnDisposable.Disposable = Disposable.Empty;
+		_ = _soundService.PlayAsync(SoundEffect.Miss);
+		ApplySnapshot(CaptureSnapshot());
 	}
 
 	private void AdvanceTurn()
@@ -364,10 +463,15 @@ public sealed class GameViewModel : ReactiveObject, IDisposable
 
 	private void OnWon(PlayerSlot winner)
 	{
-		_ = _soundService.PlayAsync(SoundEffect.Win);
+		_advanceTurnDisposable.Disposable = Disposable.Empty;
 
 		var snapshot = CaptureSnapshot();
 		ApplySnapshot(snapshot);
+
+		if (snapshot.CollapsedPlayer is null)
+		{
+			_ = _soundService.PlayAsync(SoundEffect.Win);
+		}
 
 		var record = new ScoreRecord(
 			PlayedAtUtc: DateTime.UtcNow,
@@ -378,6 +482,16 @@ public sealed class GameViewModel : ReactiveObject, IDisposable
 			RoundsPlayed: snapshot.RoundNumber);
 
 		_ = SaveRecordSafeAsync(record);
+
+		_victoryOverlayDisposable.Disposable = Observable
+			.Timer(VictoryOverlayDelay, RxApp.MainThreadScheduler)
+			.Subscribe(_ =>
+			{
+				if (Phase == GamePhase.Finished)
+				{
+					IsVictoryOverlayVisible = true;
+				}
+			});
 	}
 
 	private async Task SaveRecordSafeAsync(ScoreRecord record)
@@ -414,10 +528,13 @@ public sealed class GameViewModel : ReactiveObject, IDisposable
 			_session.CurrentPlayer,
 			_session.Phase,
 			_session.Winner,
+			_session.CollapsedPlayer,
 			_session.HasReachedTarget(PlayerSlot.One),
 			_session.HasReachedTarget(PlayerSlot.Two),
 			stackOne.TotalHeightPx,
 			stackTwo.TotalHeightPx,
+			_session.GetLeanRatio(PlayerSlot.One),
+			_session.GetLeanRatio(PlayerSlot.Two),
 			stackOne.Layers.ToArray(),
 			stackTwo.Layers.ToArray(),
 			_session.CurrentIngredient,
@@ -451,14 +568,22 @@ public sealed class GameViewModel : ReactiveObject, IDisposable
 		CurrentPlayer = snapshot.CurrentPlayer;
 		Phase = snapshot.Phase;
 		Winner = snapshot.Winner;
+		CollapsedPlayer = snapshot.CollapsedPlayer;
 		PlayerOneReachedTarget = snapshot.PlayerOneReachedTarget;
 		PlayerTwoReachedTarget = snapshot.PlayerTwoReachedTarget;
 		PlayerOneTowerHeightPx = snapshot.PlayerOneTowerHeightPx;
 		PlayerTwoTowerHeightPx = snapshot.PlayerTwoTowerHeightPx;
+		PlayerOneLeanRatio = snapshot.PlayerOneLeanRatio;
+		PlayerTwoLeanRatio = snapshot.PlayerTwoLeanRatio;
 		CurrentIngredient = snapshot.CurrentIngredient;
 		ClawX = snapshot.ClawX;
 		FallY = snapshot.FallY;
 		FallProgress = snapshot.FallProgress;
+
+		if (snapshot.Phase != GamePhase.Finished)
+		{
+			IsVictoryOverlayVisible = false;
+		}
 
 		SyncLayers(PlayerOneLayers, snapshot.PlayerOneLayers);
 		SyncLayers(PlayerTwoLayers, snapshot.PlayerTwoLayers);
@@ -498,18 +623,22 @@ public sealed class GameViewModel : ReactiveObject, IDisposable
 		_ => string.Empty
 	};
 
-	private static string BuildStatusText(GamePhase phase, PlayerSlot currentPlayer, PlayerSlot? winner)
+	private string BuildStatusText()
 	{
-		if (phase == GamePhase.Finished && winner is not null)
+		if (Phase == GamePhase.Finished && Winner is not null)
 		{
-			return $"Игра окончена — победил {FormatPlayerName(winner.Value)}";
+			return $"Игра окончена — победил {FormatPlayerName(Winner.Value)}";
 		}
 
-		return $"Ход: {FormatPlayerName(currentPlayer)}";
+		return $"Ход: {FormatPlayerName(CurrentPlayer)}";
 	}
 
-	private static string FormatPlayerName(PlayerSlot player) =>
-		player == PlayerSlot.One ? "Игрок 1" : "Игрок 2";
+	private string BuildVictoryReasonText() => CollapsedPlayer is not null
+		? $"Башня игрока {FormatPlayerName(CollapsedPlayer.Value)} не выдержала и рухнула!"
+		: $"Набрано {TargetScore}+ очков!";
+
+	private string FormatPlayerName(PlayerSlot player) =>
+		player == PlayerSlot.One ? PlayerOneName : PlayerTwoName;
 
 	public void Dispose()
 	{
@@ -523,10 +652,13 @@ public sealed class GameViewModel : ReactiveObject, IDisposable
 		PlayerSlot CurrentPlayer,
 		GamePhase Phase,
 		PlayerSlot? Winner,
+		PlayerSlot? CollapsedPlayer,
 		bool PlayerOneReachedTarget,
 		bool PlayerTwoReachedTarget,
 		double PlayerOneTowerHeightPx,
 		double PlayerTwoTowerHeightPx,
+		double PlayerOneLeanRatio,
+		double PlayerTwoLeanRatio,
 		PlacedLayer[] PlayerOneLayers,
 		PlacedLayer[] PlayerTwoLayers,
 		Ingredient CurrentIngredient,
