@@ -123,14 +123,14 @@ public class GameSessionTurnTests
     {
         var s = NewSession(new GameConfig { TargetScore = 150 });
 
-        // Раунд 1: игрок 1 получает 100, игрок 2 попадает с небольшим смещением (~83 очка)
+        // Раунд 1: игрок 1 получает 100, игрок 2 попадает с небольшим смещением (~82 очка)
         PerfectTurn(s);
-        s.Tick(0.1);
+        s.Tick(0.06);
         s.TryDrop();
         Land(s);
         s.TryAdvanceTurn();
 
-        // Раунд 2: оба переходят порог 150 (200 против ~159), побеждает игрок 1
+        // Раунд 2: оба переходят порог 150 (200 против ~157), побеждает игрок 1
         PerfectTurn(s);
         PerfectTurn(s);
 
@@ -146,14 +146,14 @@ public class GameSessionTurnTests
     {
         var s = NewSession(new GameConfig { TargetScore = 150 });
 
-        // Раунд 1: игрок 1 попадает с небольшим смещением (~83 очка), игрок 2 получает 100
-        s.Tick(0.1);
+        // Раунд 1: игрок 1 попадает с небольшим смещением (~82 очка), игрок 2 получает 100
+        s.Tick(0.06);
         s.TryDrop();
         Land(s);
         s.TryAdvanceTurn();
         PerfectTurn(s);
 
-        // Раунд 2: оба переходят порог 150 (~159 против 200), побеждает игрок 2
+        // Раунд 2: оба переходят порог 150 (~157 против 200), побеждает игрок 2
         PerfectTurn(s);
         PerfectTurn(s);
 

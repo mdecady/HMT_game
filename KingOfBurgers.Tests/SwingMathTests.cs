@@ -8,11 +8,11 @@ public class SwingMathTests
 
     [Fact]
     public void Amplitude_starts_at_base() =>
-        Assert.Equal(60, SwingMath.Amplitude(0, _c));
+        Assert.Equal(_c.AmplitudeBase, SwingMath.Amplitude(0, _c));
 
     [Fact]
     public void Amplitude_grows_with_height() =>
-        Assert.Equal(90, SwingMath.Amplitude(5, _c)); // 60 + 6*5
+        Assert.Equal(_c.AmplitudeBase + _c.AmplitudeGrowthPerLayer * 5, SwingMath.Amplitude(5, _c));
 
     [Fact]
     public void Amplitude_is_capped() =>

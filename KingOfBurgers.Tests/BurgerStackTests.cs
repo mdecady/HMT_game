@@ -45,4 +45,77 @@ public class BurgerStackTests
 
         Assert.Equal(5, r.Offset); // 25 - 20
     }
+
+    [Fact]
+    public void CenterOfMassX_is_zero_when_only_bun_exists()
+    {
+        var stack = NewStack();
+        Assert.Equal(0, stack.CenterOfMassX);
+        Assert.False(stack.IsCollapsed(_c));
+    }
+
+    [Fact]
+    public void CenterOfMassX_weights_layers_by_width()
+    {
+        var stack = NewStack();
+        var wide = new Ingredient(IngredientType.Patty, 120, 20);
+        var narrow = new Ingredient(IngredientType.Pickle, 60, 20);
+
+        stack.ResolveDrop(PlayerSlot.One, wide, 30, _c);
+        stack.ResolveDrop(PlayerSlot.One, narrow, 0, _c);
+
+        // (30 * 120 + 0 * 60) / (120 + 60) = 20
+        Assert.Equal(20, stack.CenterOfMassX, precision: 6);
+    }
+
+    [Fact]
+    public void Does_not_collapse_before_min_layers()
+    {
+        var stack = NewStack();
+
+        // Сдвигаем первые 2 слоя далеко вправо (> 59.5), но слоёв меньше MinLayersForCollapse (3)
+        stack.ResolveDrop(PlayerSlot.One, Patty, 65, _c);
+        stack.ResolveDrop(PlayerSlot.One, Patty, 65, _c);
+
+        Assert.Equal(2, stack.Height);
+        Assert.False(stack.IsCollapsed(_c));
+    }
+
+    [Fact]
+    public void Collapses_when_center_of_mass_exceeds_limit_at_min_layers()
+    {
+        var stack = NewStack();
+
+        stack.ResolveDrop(PlayerSlot.One, Patty, 65, _c);
+        stack.ResolveDrop(PlayerSlot.One, Patty, 65, _c);
+        stack.ResolveDrop(PlayerSlot.One, Patty, 65, _c);
+
+        Assert.Equal(3, stack.Height);
+        Assert.True(stack.IsCollapsed(_c));
+    }
+
+    [Fact]
+    public void Counter_balancing_layer_prevents_collapse()
+    {
+        var stack = NewStack();
+
+        stack.ResolveDrop(PlayerSlot.One, Patty, 65, _c);
+        stack.ResolveDrop(PlayerSlot.One, Patty, 65, _c);
+        // Возвращаем центр масс назад влево: (65 + 65 + 20) / 3 = 50 <= 59.5
+        stack.ResolveDrop(PlayerSlot.One, Patty, 20, _c);
+
+        Assert.Equal(50, stack.CenterOfMassX, precision: 6);
+        Assert.False(stack.IsCollapsed(_c));
+    }
+
+    [Fact]
+    public void GetLeanRatio_tracks_direction_and_limit()
+    {
+        var stack = NewStack();
+        double limit = (_c.BunWidth / 2.0) * _c.MaxCenterOfMassRatio; // 59.5
+
+        stack.ResolveDrop(PlayerSlot.One, Patty, -limit, _c);
+
+        Assert.Equal(-1.0, stack.GetLeanRatio(_c), precision: 6);
+    }
 }

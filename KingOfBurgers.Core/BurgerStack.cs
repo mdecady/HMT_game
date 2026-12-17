@@ -19,6 +19,49 @@ public class BurgerStack
 
     public double TotalHeightPx => _layers.Sum(l => l.Ingredient.Height);
 
+    /// <summary>
+    /// Взвешенный по ширине центр масс всех слоёв выше нижней булочки.
+    /// </summary>
+    public double CenterOfMassX
+    {
+        get
+        {
+            double weightedSum = 0;
+            double totalWidth = 0;
+
+            for (int i = 1; i < _layers.Count; i++)
+            {
+                var layer = _layers[i];
+                weightedSum += layer.CenterX * layer.Ingredient.Width;
+                totalWidth += layer.Ingredient.Width;
+            }
+
+            return totalWidth > 0 ? weightedSum / totalWidth : 0;
+        }
+    }
+
+    public bool IsCollapsed(GameConfig config)
+    {
+        ArgumentNullException.ThrowIfNull(config);
+
+        if (Height < config.MinLayersForCollapse)
+            return false;
+
+        double maxOffset = (config.BunWidth / 2.0) * config.MaxCenterOfMassRatio;
+        return Math.Abs(CenterOfMassX) > maxOffset;
+    }
+
+    public double GetLeanRatio(GameConfig config)
+    {
+        ArgumentNullException.ThrowIfNull(config);
+
+        double maxOffset = (config.BunWidth / 2.0) * config.MaxCenterOfMassRatio;
+        if (maxOffset <= 0)
+            return 0;
+
+        return CenterOfMassX / maxOffset;
+    }
+
     internal void Add(PlacedLayer layer)
     {
         _layers.Add(layer);

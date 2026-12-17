@@ -13,8 +13,8 @@ public class GameConfig
     public double GoodThreshold { get; init; } = 0.5;
 
     // Амплитуда качания клешни (px)
-    public double AmplitudeBase { get; init; } = 60;
-    public double AmplitudeGrowthPerLayer { get; init; } = 6;
+    public double AmplitudeBase { get; init; } = 105;
+    public double AmplitudeGrowthPerLayer { get; init; } = 10;
     public double AmplitudeMax { get; init; } = 220;
 
     // Скорость качания (рад/с)
@@ -35,4 +35,9 @@ public class GameConfig
 
     // Высота старта падения над верхом бургера (px)
     public double DropStartHeight { get; init; } = 300;
+
+    // Устойчивость башни: минимум слоёв до проверки и допустимый вылет центра масс
+    // в долях от половины ширины нижней булочки (70 * 0.85 = 59.5 px)
+    public int MinLayersForCollapse { get; init; } = 3;
+    public double MaxCenterOfMassRatio { get; init; } = 0.85;
 }

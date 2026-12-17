@@ -11,6 +11,7 @@ public class GameSession
     private PlayerSlot _current = PlayerSlot.One;
     private int _round = 1;
     private PlayerSlot? _winner;
+    private PlayerSlot? _collapsedPlayer;
     private double _swingPhase;
     private readonly int[] _scores = new int[2];
 
@@ -36,6 +37,7 @@ public class GameSession
     public PlayerSlot CurrentPlayer => _current;
     public int RoundNumber => _round;
     public PlayerSlot? Winner => _winner;
+    public PlayerSlot? CollapsedPlayer => _collapsedPlayer;
 
     public Ingredient CurrentIngredient => _currentIngredient;
     public double ClawX
@@ -55,6 +57,7 @@ public class GameSession
     public int GetScore(PlayerSlot p) => _scores[(int)p];
     public bool HasReachedTarget(PlayerSlot p) => GetScore(p) >= _config.TargetScore;
     public BurgerStack GetStack(PlayerSlot p) => p == PlayerSlot.One ? _stackOne : _stackTwo;
+    public double GetLeanRatio(PlayerSlot p) => GetStack(p).GetLeanRatio(_config);
 
     public void Tick(double dtSeconds)
     {
@@ -86,6 +89,21 @@ public class GameSession
         _scores[i] = Math.Max(0, _scores[i] + result.ScoreDelta);
 
         _fallY = landingY;
+
+        if (result.Placed is not null && stack.IsCollapsed(_config))
+        {
+            var loser = _current;
+            var winner = loser == PlayerSlot.One ? PlayerSlot.Two : PlayerSlot.One;
+            _collapsedPlayer = loser;
+            _winner = winner;
+            _phase = GamePhase.Finished;
+
+            Dropped?.Invoke(result);
+            TowerCollapsed?.Invoke(loser);
+            Won?.Invoke(winner);
+            return;
+        }
+
         _phase = GamePhase.Resolving;
         Dropped?.Invoke(result);
     }
@@ -165,6 +183,7 @@ public class GameSession
 
         _round = 1;
         _winner = null;
+        _collapsedPlayer = null;
         _fallY = 0;
         _fallVelocity = 0;
         StartTurn(PlayerSlot.One);
@@ -172,6 +191,7 @@ public class GameSession
 
     public event Action<DropResult>? Dropped;
     public event Action<int>? RoundEnded;
+    public event Action<PlayerSlot>? TowerCollapsed;
     public event Action<PlayerSlot>? Won;
 
     
