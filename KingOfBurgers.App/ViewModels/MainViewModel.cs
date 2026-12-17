@@ -17,6 +17,8 @@ public sealed class MainViewModel : ReactiveObject, IDisposable
 
 	private bool _isMenuVisible = true;
 	private bool _isMuted;
+	private string _playerOneName = "Игрок 1";
+	private string _playerTwoName = "Игрок 2";
 
 	private readonly ObservableAsPropertyHelper<bool> _isGameVisible;
 
@@ -72,12 +74,31 @@ public sealed class MainViewModel : ReactiveObject, IDisposable
 		private set => this.RaiseAndSetIfChanged(ref _isMuted, value);
 	}
 
+	public string PlayerOneName
+	{
+		get => _playerOneName;
+		set => this.RaiseAndSetIfChanged(ref _playerOneName, value);
+	}
+
+	public string PlayerTwoName
+	{
+		get => _playerTwoName;
+		set => this.RaiseAndSetIfChanged(ref _playerTwoName, value);
+	}
+
 	public ReactiveCommand<Unit, Unit> StartGameCommand { get; }
 	public ReactiveCommand<Unit, Unit> ReturnToMenuCommand { get; }
 	public ReactiveCommand<Unit, Unit> ToggleMuteCommand { get; }
 
 	private void StartGame()
 	{
+		var normalizedOne = NormalizePlayerName(PlayerOneName, "Игрок 1");
+		var normalizedTwo = NormalizePlayerName(PlayerTwoName, "Игрок 2");
+
+		PlayerOneName = normalizedOne;
+		PlayerTwoName = normalizedTwo;
+		Game.SetPlayerNames(normalizedOne, normalizedTwo);
+
 		IsMenuVisible = false;
 		Game.RestartCommand.Execute().Subscribe();
 	}
@@ -93,6 +114,12 @@ public sealed class MainViewModel : ReactiveObject, IDisposable
 	{
 		IsMuted = !IsMuted;
 		_soundService.IsMuted = IsMuted;
+	}
+
+	private static string NormalizePlayerName(string? rawName, string fallback)
+	{
+		var trimmed = rawName?.Trim();
+		return string.IsNullOrWhiteSpace(trimmed) ? fallback : trimmed;
 	}
 
 	private async Task LoadRecordsSafeAsync()
