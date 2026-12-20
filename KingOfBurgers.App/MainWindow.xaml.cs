@@ -2,12 +2,12 @@
 using KingOfBurgers.Core;
 using System.ComponentModel;
 using System.Reactive;
-using System.Reactive.Linq;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
+using System.Collections.Generic;
 
 namespace KingOfBurgers.App;
 
@@ -24,6 +24,8 @@ public partial class MainWindow : Window
     private double _slotTwoCameraOffsetY;
     private bool _slotOneMissAnimating;
     private bool _slotTwoMissAnimating;
+    private bool _slotOneCollapsedStarted;
+    private bool _slotTwoCollapsedStarted;
 
     public MainWindow()
     {
@@ -67,13 +69,9 @@ public partial class MainWindow : Window
     private void ClawGroup_SizeChanged(object sender, SizeChangedEventArgs e)
     {
         if (sender == SlotOneClawGroup)
-        {
             SlotOneClawCenterTransform.X = -e.NewSize.Width / 2.0;
-        }
         else if (sender == SlotTwoClawGroup)
-        {
             SlotTwoClawCenterTransform.X = -e.NewSize.Width / 2.0;
-        }
     }
 
     private void ResetDropState()
@@ -84,46 +82,58 @@ public partial class MainWindow : Window
         _slotTwoCameraOffsetY = 0.0;
         _slotOneMissAnimating = false;
         _slotTwoMissAnimating = false;
+        _slotOneCollapsedStarted = false;
+        _slotTwoCollapsedStarted = false;
 
         SlotOneCameraTransform.BeginAnimation(TranslateTransform.YProperty, null);
         SlotTwoCameraTransform.BeginAnimation(TranslateTransform.YProperty, null);
-        SlotOneCameraTransform.Y = 0.0; //сдвиг камеры
+        SlotOneCameraTransform.Y = 0.0;
         SlotTwoCameraTransform.Y = 0.0;
         SlotOneClawTransform.X = 0.0;
         SlotTwoClawTransform.X = 0.0;
+
+        ResetTowerVisual(SlotOneTowerRoot, SlotOneLeanRotate, SlotOneTremorTranslate, SlotOneCollapseRotate, SlotOneCollapseTranslate, SlotOneLeanWarningText);
+        ResetTowerVisual(SlotTwoTowerRoot, SlotTwoLeanRotate, SlotTwoTremorTranslate, SlotTwoCollapseRotate, SlotTwoCollapseTranslate, SlotTwoLeanWarningText);
 
         ResetSingleIngredientVisual(SlotOneIngredient, SlotOneIngredientDropTransform);
         ResetSingleIngredientVisual(SlotTwoIngredient, SlotTwoIngredientDropTransform);
     }
 
+    private static void ResetTowerVisual(
+        FrameworkElement towerRoot,
+        RotateTransform leanRotate,
+        TranslateTransform tremorTranslate,
+        RotateTransform collapseRotate,
+        TranslateTransform collapseTranslate,
+        TextBlock warningText)
+    {
+        towerRoot.BeginAnimation(UIElement.OpacityProperty, null);
+        leanRotate.BeginAnimation(RotateTransform.AngleProperty, null);
+        tremorTranslate.BeginAnimation(TranslateTransform.XProperty, null);
+        collapseRotate.BeginAnimation(RotateTransform.AngleProperty, null);
+        collapseTranslate.BeginAnimation(TranslateTransform.YProperty, null);
+
+        towerRoot.Opacity = 1.0;
+        leanRotate.Angle = 0.0;
+        tremorTranslate.X = 0.0;
+        collapseRotate.Angle = 0.0;
+        collapseTranslate.Y = 0.0;
+        warningText.Visibility = Visibility.Collapsed;
+    }
+
     private static void ResetSingleIngredientVisual(
-        FrameworkElement ingredient,
-        TranslateTransform dropTransform)
+            FrameworkElement ingredient,
+            TranslateTransform dropTransform)
     {
         dropTransform.BeginAnimation(TranslateTransform.YProperty, null);
         ingredient.BeginAnimation(UIElement.OpacityProperty, null);
         dropTransform.Y = 0.0;
         ingredient.Opacity = 1.0;
-        ingredient.Visibility = Visibility.Visible;
+        ingredient.ClearValue(UIElement.VisibilityProperty);
     }
 
     private void OnGamePropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName is not (
-            nameof(GameViewModel.FallProgress) or
-            nameof(GameViewModel.IsFalling) or
-            nameof(GameViewModel.Phase) or
-            nameof(GameViewModel.CurrentPlayer) or
-            nameof(GameViewModel.LastDropResult) or
-            nameof(GameViewModel.PlayerOneTowerHeightPx) or
-            nameof(GameViewModel.PlayerTwoTowerHeightPx) or
-            nameof(GameViewModel.ClawX) or
-            nameof(GameViewModel.IsPlayerOneActive) or  
-            nameof(GameViewModel.IsPlayerTwoActive)))
-        {
-            return;
-        }
-
         Dispatcher.InvokeAsync(() =>
         {
             var game = _viewModel?.Game;
@@ -131,13 +141,15 @@ public partial class MainWindow : Window
                 return;
 
             if (game.IsPlayerOneActive)
-            {
                 SlotOneClawTransform.X = game.ClawX;
-            }
 
             if (game.IsPlayerTwoActive)
-            {
                 SlotTwoClawTransform.X = game.ClawX;
+
+            if ((game.RoundNumber == 1 && game.Phase == GamePhase.Swinging && !game.IsFinished) &&
+        (_slotOneCollapsedStarted || _slotTwoCollapsedStarted))
+            {
+                ResetDropState();
             }
 
             double slotOneCameraY = UpdateCameraOffset(
@@ -149,6 +161,8 @@ public partial class MainWindow : Window
                 game.PlayerTwoTowerHeightPx,
                 SlotTwoCameraTransform,
                 ref _slotTwoCameraOffsetY);
+
+            UpdateLeanAndCollapse(game, slotOneCameraY, slotTwoCameraY);
 
             UpdateIngredientDrop(
                 game,
@@ -170,6 +184,92 @@ public partial class MainWindow : Window
                 ref _slotTwoDropOffsetY,
                 ref _slotTwoMissAnimating);
         });
+    }
+
+    private void UpdateLeanAndCollapse(GameViewModel game, double slotOneCameraY, double slotTwoCameraY)
+    {
+        UpdateSlotLean(game.PlayerOneLeanRatio, game.IsTowerCollapsed, SlotOneLeanRotate, SlotOneTremorTranslate, SlotOneLeanWarningText);
+        UpdateSlotLean(game.PlayerTwoLeanRatio, game.IsTowerCollapsed, SlotTwoLeanRotate, SlotTwoTremorTranslate, SlotTwoLeanWarningText);
+
+        if (game.IsTowerCollapsed && game.CollapsedPlayer == PlayerSlot.One && !_slotOneCollapsedStarted)
+        {
+            _slotOneCollapsedStarted = true;
+            double dir = game.PlayerOneLeanRatio < 0 ? -1.0 : 1.0;
+            PlayCollapseAnimation(SlotOneTowerRoot, SlotOneCollapseRotate, SlotOneCollapseTranslate, dir);
+        }
+
+        if (game.IsTowerCollapsed && game.CollapsedPlayer == PlayerSlot.Two && !_slotTwoCollapsedStarted)
+        {
+            _slotTwoCollapsedStarted = true;
+            double dir = game.PlayerTwoLeanRatio < 0 ? -1.0 : 1.0;
+            PlayCollapseAnimation(SlotTwoTowerRoot, SlotTwoCollapseRotate, SlotTwoCollapseTranslate, dir);
+        }
+
+    }
+
+    private static void UpdateSlotLean(
+        double leanRatio,
+        bool isCollapsed,
+        RotateTransform leanRotate,
+        TranslateTransform tremorTranslate,
+        TextBlock warningText)
+    {
+        double clamped = Math.Clamp(leanRatio, -1.0, 1.0);
+        leanRotate.Angle = clamped * 4.0;
+
+        bool danger = !isCollapsed && Math.Abs(clamped) >= 0.65;
+        warningText.Visibility = danger ? Visibility.Visible : Visibility.Collapsed;
+
+        if (danger)
+        {
+            var tremor = new DoubleAnimationUsingKeyFrames
+            {
+                RepeatBehavior = RepeatBehavior.Forever
+            };
+            tremor.KeyFrames.Add(new EasingDoubleKeyFrame(-2.5, KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(0))));
+            tremor.KeyFrames.Add(new EasingDoubleKeyFrame(2.5, KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(60))));
+            tremor.KeyFrames.Add(new EasingDoubleKeyFrame(-1.5, KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(120))));
+            tremor.KeyFrames.Add(new EasingDoubleKeyFrame(0.0, KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(180))));
+            tremorTranslate.BeginAnimation(TranslateTransform.XProperty, tremor);
+        }
+        else
+        {
+            tremorTranslate.BeginAnimation(TranslateTransform.XProperty, null);
+            tremorTranslate.X = 0.0;
+        }
+    }
+
+    private static void PlayCollapseAnimation(
+        FrameworkElement towerRoot,
+        RotateTransform collapseRotate,
+        TranslateTransform collapseTranslate,
+        double direction)
+    {
+        var rotateAnim = new DoubleAnimation
+        {
+            To = direction * 75.0,
+            Duration = TimeSpan.FromMilliseconds(750),
+            EasingFunction = new QuadraticEase { EasingMode = EasingMode.EaseIn }
+        };
+
+        var dropAnim = new DoubleAnimation
+        {
+            To = 65.0,
+            Duration = TimeSpan.FromMilliseconds(750),
+            EasingFunction = new QuadraticEase { EasingMode = EasingMode.EaseIn }
+        };
+
+        var fadeAnim = new DoubleAnimation
+        {
+            From = 1.0,
+            To = 0.0,
+            BeginTime = TimeSpan.FromMilliseconds(350),
+            Duration = TimeSpan.FromMilliseconds(450)
+        };
+
+        collapseRotate.BeginAnimation(RotateTransform.AngleProperty, rotateAnim);
+        collapseTranslate.BeginAnimation(TranslateTransform.YProperty, dropAnim);
+        towerRoot.BeginAnimation(UIElement.OpacityProperty, fadeAnim);
     }
 
     private static double UpdateCameraOffset(
@@ -214,11 +314,12 @@ public partial class MainWindow : Window
         ref double currentOffsetY,
         ref bool missAnimating)
     {
-        if (game.CurrentPlayer != slot)
+        if (game.CurrentPlayer != slot || game.IsFinished)
         {
             currentOffsetY = 0.0;
             missAnimating = false;
             ResetSingleIngredientVisual(ingredient, dropTransform);
+            ingredient.Visibility = Visibility.Collapsed;
             return;
         }
 
@@ -269,7 +370,6 @@ public partial class MainWindow : Window
                 .Transform(new Point(0, ingredient.ActualHeight))
                 .Y - currentOffsetY;
 
-            // сдвиг камеры опускает башню вниз на cameraOffsetY (точка посадки смещается ниже)
             double targetBottom = canvas.ActualHeight - PlateHeight - towerHeight + cameraOffsetY;
             maxTravelY = Math.Max(0.0, targetBottom - baseIngredientBottom);
         }
@@ -320,23 +420,17 @@ public partial class MainWindow : Window
             Duration = TimeSpan.FromMilliseconds(230)
         };
 
-        moveAnim.Completed += (_, _) =>
-        {
-            ingredient.Visibility = Visibility.Collapsed;
-        };
+        moveAnim.Completed += (_, _) => ingredient.Visibility = Visibility.Collapsed;
 
         dropTransform.BeginAnimation(TranslateTransform.YProperty, moveAnim);
         ingredient.BeginAnimation(UIElement.OpacityProperty, fadeAnim);
     }
 
-
-
     private void LayerBorder_Loaded(object sender, RoutedEventArgs e)
     {
         if (sender is Border border && border.DataContext is PlacedLayer layer)
         {
-            border.RenderTransform =
-                new TranslateTransform(-layer.Ingredient.Width / 2.0, 0.0);
+            border.RenderTransform = new TranslateTransform(-layer.Ingredient.Width / 2.0, 0.0);
         }
     }
 
@@ -344,18 +438,11 @@ public partial class MainWindow : Window
     {
         Dispatcher.Invoke(() =>
         {
-            var key = slot == PlayerSlot.One
-                ? "ShakeSlotOneStoryboard"
-                : "ShakeSlotTwoStoryboard";
-
-            var target = slot == PlayerSlot.One
-                ? SlotOneBorder
-                : SlotTwoBorder;
+            var key = slot == PlayerSlot.One ? "ShakeSlotOneStoryboard" : "ShakeSlotTwoStoryboard";
+            var target = slot == PlayerSlot.One ? SlotOneBorder : SlotTwoBorder;
 
             if (TryFindResource(key) is Storyboard sb)
-            {
                 sb.Begin(target, true);
-            }
         });
     }
 
@@ -368,46 +455,30 @@ public partial class MainWindow : Window
             !_viewModel.Game.IsFinished)
         {
             e.Handled = true;
-
-            _viewModel.Game.DropCommand
-                .Execute(Unit.Default)
-                .Subscribe();
+            _viewModel.Game.DropCommand.Execute(Unit.Default).Subscribe();
         }
     }
 
     private void Window_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
     {
-        if (_viewModel is null ||
-            !_viewModel.IsGameVisible ||
-            _viewModel.Game.IsFinished)
-        {
+        if (_viewModel is null || !_viewModel.IsGameVisible || _viewModel.Game.IsFinished)
             return;
-        }
 
-        if (e.OriginalSource is DependencyObject dep &&
-            FindParent<Button>(dep) is not null)
-        {
+        if (e.OriginalSource is DependencyObject dep && FindParent<Button>(dep) is not null)
             return;
-        }
 
-        _viewModel.Game.DropCommand
-            .Execute(Unit.Default)
-            .Subscribe();
+        _viewModel.Game.DropCommand.Execute(Unit.Default).Subscribe();
     }
 
-    private static T? FindParent<T>(DependencyObject child)
-        where T : DependencyObject
+    private static T? FindParent<T>(DependencyObject child) where T : DependencyObject
     {
         var current = child;
-
         while (current is not null)
         {
             if (current is T found)
                 return found;
-
             current = VisualTreeHelper.GetParent(current);
         }
-
         return null;
     }
 }
