@@ -46,7 +46,7 @@ public class GameSessionCollapseTests
         s.TryAdvanceTurn();
         PerfectTurn(s);
 
-        // Раунд 3: игрок 1 ставит 3-й слой ещё правее (~+93) -> центр масс > 59.5 -> падение
+        // Раунд 3: игрок 1 ставит 3-й слой ещё правее (~+93) -> центр масс > 70 -> падение
         DropAtTime(s, 0.40);
 
         Assert.Equal(GamePhase.Finished, s.Phase);
@@ -133,5 +133,33 @@ public class GameSessionCollapseTests
         Assert.Equal(GamePhase.Swinging, s.Phase);
         Assert.Equal(0, s.GetLeanRatio(PlayerSlot.One));
         Assert.Equal(0, s.GetLeanRatio(PlayerSlot.Two));
+    }
+
+    [Fact]
+    public void Perfect_drop_does_not_collapse_shaking_tower()
+    {
+        var s = NewSession();
+        DropResult? lastDrop = null;
+        s.Dropped += r => lastDrop = r;
+
+        // Два сдвига вправо (~+59 и ~+76): башня уже в опасной зоне тряски (>= 0.65)
+        DropAtTime(s, 0.30);
+        s.TryAdvanceTurn();
+        PerfectTurn(s);
+
+        DropAtTime(s, 0.35);
+        s.TryAdvanceTurn();
+        PerfectTurn(s);
+
+        Assert.True(s.GetLeanRatio(PlayerSlot.One) >= 0.65);
+
+        // Третий слой игрок 1 попадает ИДЕАЛЬНО (Perfect) по верху (~+79.8): башня не должна падать
+        DropAtTime(s, 0.33);
+
+        Assert.NotNull(lastDrop);
+        Assert.Equal(DropOutcome.Perfect, lastDrop!.Outcome);
+        Assert.Null(s.CollapsedPlayer);
+        Assert.Null(s.Winner);
+        Assert.Equal(GamePhase.Resolving, s.Phase);
     }
 }

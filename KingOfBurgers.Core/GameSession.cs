@@ -83,6 +83,7 @@ public class GameSession
 
     private void Land(BurgerStack stack, double landingY)
     {
+        double previousLeanAbs = Math.Abs(stack.CenterOfMassX);
         var result = stack.ResolveDrop(_current, _currentIngredient, _dropX, _config);
 
         int i = (int)_current;
@@ -90,7 +91,11 @@ public class GameSession
 
         _fallY = landingY;
 
-        if (result.Placed is not null && stack.IsCollapsed(_config))
+        double newLeanAbs = Math.Abs(stack.CenterOfMassX);
+        bool worsenedOutward = result.Outcome != DropOutcome.Perfect && newLeanAbs > previousLeanAbs;
+
+        // Идеальный бросок или бросок в сторону выравнивания не должен обрушивать башню
+        if (result.Placed is not null && worsenedOutward && stack.IsCollapsed(_config))
         {
             var loser = _current;
             var winner = loser == PlayerSlot.One ? PlayerSlot.Two : PlayerSlot.One;

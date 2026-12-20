@@ -37,7 +37,7 @@ public class GameConfig
     public double DropStartHeight { get; init; } = 300;
 
     // Устойчивость башни: минимум слоёв до проверки и допустимый вылет центра масс
-    // в долях от половины ширины нижней булочки (70 * 0.85 = 59.5 px)
+    // в долях от половины ширины нижней булочки (70 * 1.0 = 70 px, реальный край булочки)
     public int MinLayersForCollapse { get; init; } = 3;
-    public double MaxCenterOfMassRatio { get; init; } = 0.85;
+    public double MaxCenterOfMassRatio { get; init; } = 1.0;
 }

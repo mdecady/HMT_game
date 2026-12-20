@@ -73,9 +73,9 @@ public class BurgerStackTests
     {
         var stack = NewStack();
 
-        // Сдвигаем первые 2 слоя далеко вправо (> 59.5), но слоёв меньше MinLayersForCollapse (3)
+        // Сдвигаем первые 2 слоя далеко вправо (среднее 75 > 70), но слоёв меньше MinLayersForCollapse (3)
         stack.ResolveDrop(PlayerSlot.One, Patty, 65, _c);
-        stack.ResolveDrop(PlayerSlot.One, Patty, 65, _c);
+        stack.ResolveDrop(PlayerSlot.One, Patty, 85, _c);
 
         Assert.Equal(2, stack.Height);
         Assert.False(stack.IsCollapsed(_c));
@@ -87,8 +87,8 @@ public class BurgerStackTests
         var stack = NewStack();
 
         stack.ResolveDrop(PlayerSlot.One, Patty, 65, _c);
-        stack.ResolveDrop(PlayerSlot.One, Patty, 65, _c);
-        stack.ResolveDrop(PlayerSlot.One, Patty, 65, _c);
+        stack.ResolveDrop(PlayerSlot.One, Patty, 85, _c);
+        stack.ResolveDrop(PlayerSlot.One, Patty, 85, _c);
 
         Assert.Equal(3, stack.Height);
         Assert.True(stack.IsCollapsed(_c));
@@ -100,11 +100,11 @@ public class BurgerStackTests
         var stack = NewStack();
 
         stack.ResolveDrop(PlayerSlot.One, Patty, 65, _c);
-        stack.ResolveDrop(PlayerSlot.One, Patty, 65, _c);
-        // Возвращаем центр масс назад влево: (65 + 65 + 20) / 3 = 50 <= 59.5
-        stack.ResolveDrop(PlayerSlot.One, Patty, 20, _c);
+        stack.ResolveDrop(PlayerSlot.One, Patty, 85, _c);
+        // Возвращаем центр масс назад влево: (65 + 85 + 45) / 3 = 65 <= 70
+        stack.ResolveDrop(PlayerSlot.One, Patty, 45, _c);
 
-        Assert.Equal(50, stack.CenterOfMassX, precision: 6);
+        Assert.Equal(65, stack.CenterOfMassX, precision: 6);
         Assert.False(stack.IsCollapsed(_c));
     }
 
@@ -112,10 +112,10 @@ public class BurgerStackTests
     public void GetLeanRatio_tracks_direction_and_limit()
     {
         var stack = NewStack();
-        double limit = (_c.BunWidth / 2.0) * _c.MaxCenterOfMassRatio; // 59.5
+        double limit = (_c.BunWidth / 2.0) * _c.MaxCenterOfMassRatio; // 70
 
-        stack.ResolveDrop(PlayerSlot.One, Patty, -limit, _c);
+        stack.ResolveDrop(PlayerSlot.One, Patty, -limit / 2.0, _c);
 
-        Assert.Equal(-1.0, stack.GetLeanRatio(_c), precision: 6);
+        Assert.Equal(-0.5, stack.GetLeanRatio(_c), precision: 6);
     }
 }
