@@ -2,6 +2,7 @@
 
 public static class ScoreCalculator
 {
+    // подсчет очков и определение исхода броска по смещению
     public static (DropOutcome Outcome, int ScoreDelta) Evaluate(
         double offset, double layerWidth, GameConfig config)
     {

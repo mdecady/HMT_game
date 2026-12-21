@@ -4,15 +4,27 @@ namespace KingOfBurgers.Tests;
 
 public class GameSessionCollapseTests
 {
-    private static GameSession NewSession(GameConfig? config = null) =>
-        new(config ?? new GameConfig(), new FixedSource());
+    private static GameConfig TestCollapseConfig(double? maxReach = null) => new()
+    {
+        AmplitudeBase = 105,
+        AmplitudeGrowthPerLayer = 10,
+        MinLayersForCollapse = 3,
+        MaxCenterOfMassRatio = 1.0,
+        HardCollapseRatio = 1.35,
+        MaxTowerReachPx = maxReach ?? 115
+    };
 
+    private static GameSession NewSession(GameConfig? config = null) =>
+        new(config ?? TestCollapseConfig(), new FixedSource());
+
+    // прокрутка времени до падения слоя
     private static void Land(GameSession s)
     {
         for (int i = 0; i < 1000 && s.Phase == GamePhase.Falling; i++)
             s.Tick(0.016);
     }
 
+    // идеальный ход в центр
     private static void PerfectTurn(GameSession s)
     {
         s.TryDrop();
@@ -20,6 +32,7 @@ public class GameSessionCollapseTests
         s.TryAdvanceTurn();
     }
 
+    // сброс через заданное время качания
     private static void DropAtTime(GameSession s, double swingSeconds)
     {
         s.Tick(swingSeconds);
@@ -36,17 +49,15 @@ public class GameSessionCollapseTests
         s.TowerCollapsed += p => collapsed = p;
         s.Won += p => won = p;
 
-        // Раунд 1: игрок 1 ставит вправо (~+59), игрок 2 по центру
+        // уводим башню игрока 1 вправо за 3 раунда
         DropAtTime(s, 0.30);
         s.TryAdvanceTurn();
         PerfectTurn(s);
 
-        // Раунд 2: игрок 1 уходит дальше вправо (~+76), игрок 2 по центру
         DropAtTime(s, 0.35);
         s.TryAdvanceTurn();
         PerfectTurn(s);
 
-        // Раунд 3: игрок 1 ставит 3-й слой ещё правее (~+93) -> центр масс > 70 -> падение
         DropAtTime(s, 0.40);
 
         Assert.Equal(GamePhase.Finished, s.Phase);
@@ -67,17 +78,15 @@ public class GameSessionCollapseTests
         s.TowerCollapsed += p => collapsed = p;
         s.Won += p => won = p;
 
-        // Раунд 1: игрок 1 по центру, игрок 2 вправо
+        // уводим башню игрока 2 вправо за 3 раунда
         PerfectTurn(s);
         DropAtTime(s, 0.30);
         s.TryAdvanceTurn();
 
-        // Раунд 2: игрок 1 по центру, игрок 2 дальше вправо
         PerfectTurn(s);
         DropAtTime(s, 0.35);
         s.TryAdvanceTurn();
 
-        // Раунд 3: игрок 1 по центру, игрок 2 ставит 3-й слой вправо и роняет башню
         PerfectTurn(s);
         DropAtTime(s, 0.40);
 
@@ -93,7 +102,6 @@ public class GameSessionCollapseTests
     {
         var s = NewSession();
 
-        // Два сдвига вправо (~+59 и ~+76)
         DropAtTime(s, 0.30);
         s.TryAdvanceTurn();
         PerfectTurn(s);
@@ -102,7 +110,7 @@ public class GameSessionCollapseTests
         s.TryAdvanceTurn();
         PerfectTurn(s);
 
-        // Третий слой возвращаем ближе к центру (~+36): башня спасается
+        // 3-й слой ближе к центру спасает башню
         DropAtTime(s, 0.14);
 
         Assert.Null(s.CollapsedPlayer);
@@ -142,7 +150,6 @@ public class GameSessionCollapseTests
         DropResult? lastDrop = null;
         s.Dropped += r => lastDrop = r;
 
-        // Два сдвига вправо (~+59 и ~+76): башня уже в опасной зоне тряски (>= 0.65)
         DropAtTime(s, 0.30);
         s.TryAdvanceTurn();
         PerfectTurn(s);
@@ -153,7 +160,7 @@ public class GameSessionCollapseTests
 
         Assert.True(s.GetLeanRatio(PlayerSlot.One) >= 0.65);
 
-        // Третий слой игрок 1 попадает ИДЕАЛЬНО (Perfect) по верху (~+79.8): башня не должна падать
+        // идеальный бросок при сильном перекосе
         DropAtTime(s, 0.33);
 
         Assert.NotNull(lastDrop);
@@ -161,5 +168,50 @@ public class GameSessionCollapseTests
         Assert.Null(s.CollapsedPlayer);
         Assert.Null(s.Winner);
         Assert.Equal(GamePhase.Resolving, s.Phase);
+    }
+
+    [Fact]
+    public void Exceeding_hard_reach_collapses_even_on_perfect_drop()
+    {
+        var s = NewSession(TestCollapseConfig(maxReach: 78));
+        DropResult? lastDrop = null;
+        s.Dropped += r => lastDrop = r;
+
+        DropAtTime(s, 0.30);
+        s.TryAdvanceTurn();
+        PerfectTurn(s);
+
+        DropAtTime(s, 0.35);
+        s.TryAdvanceTurn();
+        PerfectTurn(s);
+
+        // идеальное попадание, но слой ушел дальше жесткого лимита
+        DropAtTime(s, 0.33);
+
+        Assert.NotNull(lastDrop);
+        Assert.Equal(DropOutcome.Perfect, lastDrop!.Outcome);
+        Assert.Equal(GamePhase.Finished, s.Phase);
+        Assert.Equal(PlayerSlot.One, s.CollapsedPlayer);
+        Assert.Equal(PlayerSlot.Two, s.Winner);
+    }
+
+    [Fact]
+    public void First_five_layers_do_not_collapse_in_default_game()
+    {
+        var s = new GameSession(new GameConfig(), new FixedSource());
+
+        // кладем 5 кривых слоев вправо по стандартному конфигу
+        double[] swingTimes = [0.45, 0.60, 0.70, 0.73, 0.71];
+        foreach (double t in swingTimes)
+        {
+            DropAtTime(s, t);
+            Assert.Null(s.CollapsedPlayer);
+            Assert.Null(s.Winner);
+            Assert.Equal(GamePhase.Resolving, s.Phase);
+            s.TryAdvanceTurn();
+            PerfectTurn(s);
+        }
+
+        Assert.Equal(5, s.GetStack(PlayerSlot.One).Height);
     }
 }

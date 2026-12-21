@@ -24,7 +24,7 @@ public class GameSessionSwingTests
     public void Claw_never_exceeds_amplitude()
     {
         var s = NewSession();
-        var max = new GameConfig().AmplitudeBase; // у пустого бургера высота 0
+        var max = new GameConfig().AmplitudeBase;
         for (int i = 0; i < 1000; i++)
         {
             s.Tick(0.016);
@@ -38,7 +38,7 @@ public class GameSessionSwingTests
         var config = new GameConfig();
         var s = new GameSession(config, new FixedSource());
 
-        // Кладём 5 слоёв обоим игрокам
+        // кладем по 5 слоев каждому игроку
         for (int round = 0; round < 5; round++)
         {
             for (int p = 0; p < 2; p++)

@@ -7,13 +7,14 @@ public class GameSessionTurnTests
     private static GameSession NewSession(GameConfig? c = null) =>
         new(c ?? new GameConfig(), new FixedSource());
 
+    // доводим падение до конца
     private static void Land(GameSession s)
     {
         for (int i = 0; i < 1000 && s.Phase == GamePhase.Falling; i++)
             s.Tick(0.016);
     }
 
-    // Ход по центру клешни: Perfect, +100
+    // идеальный ход по центру
     private static void PerfectTurn(GameSession s)
     {
         s.TryDrop();
@@ -61,7 +62,7 @@ public class GameSessionTurnTests
     {
         var s = NewSession(new GameConfig { TargetScore = 100 });
 
-        PerfectTurn(s); // у игрока 1 уже 100
+        PerfectTurn(s);
 
         Assert.True(s.HasReachedTarget(PlayerSlot.One));
         Assert.Null(s.Winner);
@@ -71,13 +72,13 @@ public class GameSessionTurnTests
     [Fact]
     public void Only_one_reached_target_wins_at_round_end()
     {
-        // Большая амплитуда: после Tick(0.5) клешня игрока 2 далеко от центра, будет промах
         var s = NewSession(new GameConfig { TargetScore = 100, AmplitudeBase = 500 });
         PlayerSlot? won = null;
         s.Won += p => won = p;
 
-        PerfectTurn(s);       // игрок 1: клешня в центре, +100
-        s.Tick(0.5);          // игрок 2 качнулся далеко
+        PerfectTurn(s);
+        // второй игрок промахивается
+        s.Tick(0.5);
         s.TryDrop();
         Land(s);
         s.TryAdvanceTurn();
@@ -93,7 +94,7 @@ public class GameSessionTurnTests
         var s = NewSession(new GameConfig { TargetScore = 100 });
 
         PerfectTurn(s);
-        PerfectTurn(s); // у обоих по 100
+        PerfectTurn(s);
 
         Assert.Null(s.Winner);
         Assert.Equal(2, s.RoundNumber);
@@ -106,12 +107,12 @@ public class GameSessionTurnTests
         PlayerSlot? won = null;
         s.Won += p => won = p;
 
-        s.Tick(0.5);          // игрок 1 промахивается
+        s.Tick(0.5);
         s.TryDrop();
         Land(s);
         s.TryAdvanceTurn();
 
-        PerfectTurn(s);       // игрок 2 набирает 100
+        PerfectTurn(s);
 
         Assert.Equal(PlayerSlot.Two, s.Winner);
         Assert.Equal(PlayerSlot.Two, won);
@@ -123,14 +124,14 @@ public class GameSessionTurnTests
     {
         var s = NewSession(new GameConfig { TargetScore = 150 });
 
-        // Раунд 1: игрок 1 получает 100, игрок 2 попадает с небольшим смещением (~82 очка)
+        // в 1 раунде игрок 2 берет меньше очков
         PerfectTurn(s);
         s.Tick(0.06);
         s.TryDrop();
         Land(s);
         s.TryAdvanceTurn();
 
-        // Раунд 2: оба переходят порог 150 (200 против ~157), побеждает игрок 1
+        // во 2 раунде оба набирают цель
         PerfectTurn(s);
         PerfectTurn(s);
 
@@ -146,14 +147,14 @@ public class GameSessionTurnTests
     {
         var s = NewSession(new GameConfig { TargetScore = 150 });
 
-        // Раунд 1: игрок 1 попадает с небольшим смещением (~82 очка), игрок 2 получает 100
+        // в 1 раунде игрок 1 берет меньше очков
         s.Tick(0.06);
         s.TryDrop();
         Land(s);
         s.TryAdvanceTurn();
         PerfectTurn(s);
 
-        // Раунд 2: оба переходят порог 150 (~157 против 200), побеждает игрок 2
+        // во 2 раунде оба набирают цель
         PerfectTurn(s);
         PerfectTurn(s);
 
