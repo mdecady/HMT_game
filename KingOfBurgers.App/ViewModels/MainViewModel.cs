@@ -22,12 +22,7 @@ public sealed class MainViewModel : ReactiveObject, IDisposable
 
 	private readonly ObservableAsPropertyHelper<bool> _isGameVisible;
 
-	public MainViewModel(
-		GameSession session,
-		ISoundService soundService,
-		IScoreStorage scoreStorage,
-		int targetScore = 1000,
-		double dropStartHeight = 300)
+	public MainViewModel(GameSession session, ISoundService soundService,IScoreStorage scoreStorage, int targetScore = 1000, double dropStartHeight = 300)
 	{
 		ArgumentNullException.ThrowIfNull(session);
 		_soundService = soundService ?? throw new ArgumentNullException(nameof(soundService));
@@ -130,7 +125,7 @@ public sealed class MainViewModel : ReactiveObject, IDisposable
 			var ordered = items
 				.OrderByDescending(r => r.PlayedAtUtc)
 				.ToList();
-
+			 
 			RxApp.MainThreadScheduler.Schedule(() =>
 			{
 				Records.Clear();
