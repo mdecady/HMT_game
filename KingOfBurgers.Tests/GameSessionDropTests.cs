@@ -7,6 +7,7 @@ public class GameSessionDropTests
     private static GameSession NewSession(GameConfig? config = null) =>
         new(config ?? new GameConfig(), new FixedSource());
 
+    // доводим падение до приземления
     private static void TickUntilResolved(GameSession s)
     {
         for (int i = 0; i < 1000 && s.Phase == GamePhase.Falling; i++)
@@ -38,7 +39,7 @@ public class GameSessionDropTests
         DropResult? result = null;
         s.Dropped += r => result = r;
 
-        s.TryDrop(); // клешня в центре, ClawX = 0
+        s.TryDrop();
         TickUntilResolved(s);
 
         Assert.Equal(GamePhase.Resolving, s.Phase);
@@ -52,7 +53,7 @@ public class GameSessionDropTests
     public void Miss_keeps_score_at_zero_and_adds_no_layer()
     {
         var s = NewSession(new GameConfig { AmplitudeBase = 500 });
-        s.Tick(0.5); // клешня далеко от центра
+        s.Tick(0.5);
 
         s.TryDrop();
         TickUntilResolved(s);
@@ -66,7 +67,7 @@ public class GameSessionDropTests
     {
         var s = NewSession(new GameConfig { AmplitudeBase = 500 });
 
-        // Раунд 1: игрок 1 набирает 100 очков, игрок 2 тоже делает ход
+        // набираем 100 очков первому игроку
         s.TryDrop();
         TickUntilResolved(s);
         s.TryAdvanceTurn();
@@ -74,7 +75,7 @@ public class GameSessionDropTests
         TickUntilResolved(s);
         s.TryAdvanceTurn();
 
-        // Раунд 2: промах игрока 1 -> 100 - 50 = 50
+        // первый промах: 100 - 50
         s.Tick(0.5);
         s.TryDrop();
         TickUntilResolved(s);
@@ -84,7 +85,7 @@ public class GameSessionDropTests
         TickUntilResolved(s);
         s.TryAdvanceTurn();
 
-        // Раунд 3: второй промах -> 50 - 50 = 0
+        // второй промах: 50 - 50
         s.Tick(0.5);
         s.TryDrop();
         TickUntilResolved(s);
@@ -94,7 +95,7 @@ public class GameSessionDropTests
         TickUntilResolved(s);
         s.TryAdvanceTurn();
 
-        // Раунд 4: третий промах -> остаётся 0, в минус не уходит
+        // ниже 0 не падает
         s.Tick(0.5);
         s.TryDrop();
         TickUntilResolved(s);

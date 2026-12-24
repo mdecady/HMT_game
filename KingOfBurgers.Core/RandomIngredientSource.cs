@@ -21,6 +21,7 @@ public class RandomIngredientSource : IIngredientSource
         _random = random ?? new Random();
     }
 
+    // берем случайный ингредиент с рандомными размерами
     public Ingredient Next()
     {
         var type = Types[_random.Next(Types.Length)];
@@ -29,6 +30,7 @@ public class RandomIngredientSource : IIngredientSource
         return new Ingredient(type, width, height);
     }
 
+    // случайное число в диапазоне
     private double Between(double min, double max) =>
         min + _random.NextDouble() * (max - min);
 }

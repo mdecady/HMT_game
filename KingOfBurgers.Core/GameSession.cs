@@ -40,11 +40,11 @@ public class GameSession
     public PlayerSlot? CollapsedPlayer => _collapsedPlayer;
 
     public Ingredient CurrentIngredient => _currentIngredient;
+    // координата клешни по синусоиде
     public double ClawX
     {
         get
         {
-            // После сброса клешня остаётся в точке _dropX, чтобы не дёргаться при росте башни
             if (_phase != GamePhase.Swinging)
                 return _dropX;
 
@@ -54,11 +54,13 @@ public class GameSession
     }
     public double FallY => _fallY;
 
+    // очки, проверка цели, стек и перекос игрока
     public int GetScore(PlayerSlot p) => _scores[(int)p];
     public bool HasReachedTarget(PlayerSlot p) => GetScore(p) >= _config.TargetScore;
     public BurgerStack GetStack(PlayerSlot p) => p == PlayerSlot.One ? _stackOne : _stackTwo;
     public double GetLeanRatio(PlayerSlot p) => GetStack(p).GetLeanRatio(_config);
 
+    // обновление качания и падения за шаг времени
     public void Tick(double dtSeconds)
     {
         if (dtSeconds <= 0 || double.IsNaN(dtSeconds) || double.IsInfinity(dtSeconds))
@@ -81,8 +83,10 @@ public class GameSession
         }
     }
 
+    // приземление ингредиента, начисление очков и проверка падения башни
     private void Land(BurgerStack stack, double landingY)
     {
+        double previousLeanAbs = Math.Abs(stack.GetLeanRatio(_config));
         var result = stack.ResolveDrop(_current, _currentIngredient, _dropX, _config);
 
         int i = (int)_current;
@@ -90,7 +94,12 @@ public class GameSession
 
         _fallY = landingY;
 
-        if (result.Placed is not null && stack.IsCollapsed(_config))
+        double newLeanAbs = Math.Abs(stack.GetLeanRatio(_config));
+        bool hardCollapse = stack.IsHardCollapsed(_config);
+        bool softCollapse = stack.IsCollapsed(_config) && result.Outcome != DropOutcome.Perfect && newLeanAbs > previousLeanAbs;
+
+        // при критическом вылете падает всегда, иначе идеальный или выравнивающий бросок спасает
+        if (result.Placed is not null && (hardCollapse || softCollapse))
         {
             var loser = _current;
             var winner = loser == PlayerSlot.One ? PlayerSlot.Two : PlayerSlot.One;
@@ -108,6 +117,7 @@ public class GameSession
         Dropped?.Invoke(result);
     }
 
+    // запуск сброса ингредиента
     public bool TryDrop()
     {
         if (_phase != GamePhase.Swinging)
@@ -120,6 +130,8 @@ public class GameSession
         _phase = GamePhase.Falling;
         return true;
     }
+
+    // переход хода или закрытие раунда
     public bool TryAdvanceTurn()
     {
         if (_phase != GamePhase.Resolving)
@@ -131,7 +143,6 @@ public class GameSession
             return true;
         }
 
-        // Ход игрока 2 закончен, значит закончен раунд
         RoundEnded?.Invoke(_round);
 
         var winner = DetermineWinner();
@@ -148,6 +159,7 @@ public class GameSession
         return true;
     }
 
+    // подготовка нового хода
     private void StartTurn(PlayerSlot player)
     {
         _current = player;
@@ -159,6 +171,7 @@ public class GameSession
         _phase = GamePhase.Swinging;
     }
 
+    // определение победителя по очкам
     private PlayerSlot? DetermineWinner()
     {
         bool one = HasReachedTarget(PlayerSlot.One);
@@ -168,12 +181,12 @@ public class GameSession
         if (one && !two) return PlayerSlot.One;
         if (two && !one) return PlayerSlot.Two;
 
-        // Цели достигли оба: побеждает тот, у кого больше очков
         if (_scores[0] > _scores[1]) return PlayerSlot.One;
         if (_scores[1] > _scores[0]) return PlayerSlot.Two;
-        return null; // равенство, играем ещё раунд
+        return null;
     }
 
+    // сброс игры для реванша
     public void Restart()
     {
         var bun = new Ingredient(IngredientType.Bun, _config.BunWidth, _config.BunHeight);

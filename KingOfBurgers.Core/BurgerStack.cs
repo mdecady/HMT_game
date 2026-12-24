@@ -14,32 +14,15 @@ public class BurgerStack
 
     public PlacedLayer Top => _layers[^1];
 
-    // Число слоёв без нижней булочки
+    // количество слоев без нижней булочки
     public int Height => _layers.Count - 1;
 
     public double TotalHeightPx => _layers.Sum(l => l.Ingredient.Height);
 
-    /// <summary>
-    /// Взвешенный по ширине центр масс всех слоёв выше нижней булочки.
-    /// </summary>
-    public double CenterOfMassX
-    {
-        get
-        {
-            double weightedSum = 0;
-            double totalWidth = 0;
+    // расчет центра масс слоев над булочкой
+    public double CenterOfMassX => GetCapCenterOfMassX(0);
 
-            for (int i = 1; i < _layers.Count; i++)
-            {
-                var layer = _layers[i];
-                weightedSum += layer.CenterX * layer.Ingredient.Width;
-                totalWidth += layer.Ingredient.Width;
-            }
-
-            return totalWidth > 0 ? weightedSum / totalWidth : 0;
-        }
-    }
-
+    // проверка, вышел ли перекос или вылет за допустимый предел
     public bool IsCollapsed(GameConfig config)
     {
         ArgumentNullException.ThrowIfNull(config);
@@ -47,26 +30,84 @@ public class BurgerStack
         if (Height < config.MinLayersForCollapse)
             return false;
 
-        double maxOffset = (config.BunWidth / 2.0) * config.MaxCenterOfMassRatio;
-        return Math.Abs(CenterOfMassX) > maxOffset;
+        return Math.Abs(GetLeanRatio(config)) > 1.0 || ExceedsReach(config);
     }
 
+    // критический перекос, при котором башня падает даже на идеальном броске
+    public bool IsHardCollapsed(GameConfig config)
+    {
+        ArgumentNullException.ThrowIfNull(config);
+
+        if (Height < config.MinLayersForCollapse)
+            return false;
+
+        return Math.Abs(GetLeanRatio(config)) > config.HardCollapseRatio || ExceedsReach(config);
+    }
+
+    // максимальный относительный перекос: по центру масс на булочке или по вылету вбок
     public double GetLeanRatio(GameConfig config)
     {
         ArgumentNullException.ThrowIfNull(config);
 
-        double maxOffset = (config.BunWidth / 2.0) * config.MaxCenterOfMassRatio;
-        if (maxOffset <= 0)
+        if (Height == 0 || config.MaxCenterOfMassRatio <= 0)
             return 0;
 
-        return CenterOfMassX / maxOffset;
+        double heightFactor = Math.Max(
+            config.MinHeightStabilityFactor,
+            1.0 - Math.Max(0, Height - 8) * config.HeightStabilityPenaltyPerLayer);
+
+        double allowedOffset = (config.BunWidth / 2.0) * config.MaxCenterOfMassRatio * heightFactor;
+        double bunRatio = allowedOffset > 0 ? CenterOfMassX / allowedOffset : 0;
+
+        if (config.MaxTowerReachPx > 0)
+        {
+            double reachRatio = GetFurthestLayerX() / config.MaxTowerReachPx;
+            if (Math.Abs(reachRatio) > Math.Abs(bunRatio))
+                return reachRatio;
+        }
+
+        return bunRatio;
     }
 
+    // центр масс слоев над нижней булочкой
+    private double GetCapCenterOfMassX(int supportIndex)
+    {
+        double weightedSum = 0;
+        double totalWidth = 0;
+
+        for (int i = supportIndex + 1; i < _layers.Count; i++)
+        {
+            var layer = _layers[i];
+            weightedSum += layer.CenterX * layer.Ingredient.Width;
+            totalWidth += layer.Ingredient.Width;
+        }
+
+        return totalWidth > 0 ? weightedSum / totalWidth : 0;
+    }
+
+    // проверка предельного уезда слоя в сторону от центра булочки
+    private bool ExceedsReach(GameConfig config) =>
+        config.MaxTowerReachPx > 0 && Math.Abs(GetFurthestLayerX()) > config.MaxTowerReachPx;
+
+    // координата самого дальнего слоя от центра булочки
+    private double GetFurthestLayerX()
+    {
+        double furthest = 0;
+        for (int i = 1; i < _layers.Count; i++)
+        {
+            if (Math.Abs(_layers[i].CenterX) > Math.Abs(furthest))
+                furthest = _layers[i].CenterX;
+        }
+        return furthest;
+    }
+
+    // добавление слоя на бургер
     internal void Add(PlacedLayer layer)
     {
         _layers.Add(layer);
     }
 
+    // расчет результата падения ингредиента
     internal DropResult ResolveDrop(PlayerSlot player, Ingredient ingredient,
                                     double dropX, GameConfig config)
     {
@@ -80,8 +121,7 @@ public class BurgerStack
         return new DropResult(player, outcome, offset, delta, placed);
     }
 
-    // Изолированное правило размещения: при промахе слой не кладётся.
-    // Если позже понадобится обрезка выступающих краёв — менять нужно только этот метод.
+    // кладем слой наверх, если не было промаха
     private PlacedLayer? TryPlaceLayer(Ingredient ingredient, double dropX, DropOutcome outcome)
     {
         if (outcome == DropOutcome.Miss)
