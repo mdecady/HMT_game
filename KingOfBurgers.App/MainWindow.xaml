@@ -7,9 +7,9 @@
         mc:Ignorable="d"
         d:DataContext="{d:DesignInstance Type=views:PreviewGameViewModel, IsDesignTimeCreatable=True}"
         Title="King of Burgers"
-        Width="1180"
+        Width="1220"
         Height="760"
-        MinWidth="1000"
+        MinWidth="1080"
         MinHeight="620"
         Background="#282828"
         PreviewKeyDown="Window_PreviewKeyDown"
@@ -18,7 +18,6 @@
     <Window.Resources>
         <BooleanToVisibilityConverter x:Key="BoolToVis" />
 
-        <!-- Внешний вид ингредиентов -->
         <Style x:Key="IngredientEdgeStyle" TargetType="Border">
             <Setter Property="CornerRadius" Value="6" />
             <Setter Property="BorderBrush" Value="#1E1B20" />
@@ -304,7 +303,6 @@
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
 
-        <!-- ЭКРАН МЕНЮ -->
         <Border Visibility="{Binding IsMenuVisible, Converter={StaticResource BoolToVis}}"
                 Grid.RowSpan="2"
                 Background="#1F1F1F"
@@ -326,7 +324,6 @@
                            HorizontalAlignment="Center"
                            Margin="0,0,0,18" />
 
-                <!-- Имена игроков -->
                 <Grid Margin="0,0,0,18">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*" />
@@ -430,14 +427,12 @@
             </StackPanel>
         </Border>
 
-        <!-- ИГРОВОЙ ЭКРАН -->
         <Grid Visibility="{Binding IsGameVisible, Converter={StaticResource BoolToVis}}" Grid.RowSpan="2">
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="*" />
             </Grid.RowDefinitions>
 
-            <!-- Верхняя панель -->
             <Border Grid.Row="0"
                     Background="#1F1F1F"
                     BorderBrush="#151515"
@@ -452,7 +447,6 @@
                         <ColumnDefinition Width="*" />
                     </Grid.ColumnDefinitions>
 
-                    <!-- Игрок 1 -->
                     <StackPanel Grid.Column="0" HorizontalAlignment="Left">
                         <TextBlock Text="{Binding Game.PlayerOneName}" FontSize="13" Foreground="#E6D5C1" />
                         <TextBlock Foreground="#FF7A45" FontSize="20" FontWeight="Bold">
@@ -469,7 +463,6 @@
                                    FontSize="11" />
                     </StackPanel>
 
-                    <!-- Центр -->
                     <StackPanel Grid.Column="1" HorizontalAlignment="Center" Margin="20,0">
                         <TextBlock Text="{Binding Game.RoundNumber, StringFormat='Раунд {0}'}"
                                    FontSize="13"
@@ -515,7 +508,6 @@
                         </TextBlock>
                     </StackPanel>
 
-                    <!-- Игрок 2 -->
                     <StackPanel Grid.Column="2" HorizontalAlignment="Right">
                         <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
                             <TextBlock Text="{Binding Game.PlayerTwoName}"
@@ -546,7 +538,6 @@
                 </Grid>
             </Border>
 
-            <!-- Два слота -->
             <Grid Grid.Row="1">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*" />
@@ -554,7 +545,6 @@
                     <ColumnDefinition Width="*" />
                 </Grid.ColumnDefinitions>
 
-                <!-- СЛОТ 1 -->
                 <Border x:Name="SlotOneBorder"
                         Grid.Column="0"
                         Background="#2D2D30"
@@ -633,7 +623,8 @@
                                         Height="{Binding Game.CurrentIngredient.Height}"
                                         Tag="{Binding Game.CurrentIngredient.Type}"
                                         Margin="0,2,0,0"
-                                        HorizontalAlignment="Center">
+                                        HorizontalAlignment="Center"
+                                        RenderTransformOrigin="0.5,0.5">
                                     <Border.Style>
                                         <Style TargetType="Border" BasedOn="{StaticResource IngredientEdgeStyle}">
                                             <Setter Property="Visibility" Value="Collapsed" />
@@ -645,7 +636,10 @@
                                         </Style>
                                     </Border.Style>
                                     <Border.RenderTransform>
-                                        <TranslateTransform x:Name="SlotOneIngredientDropTransform" X="0" Y="0" />
+                                        <TransformGroup>
+                                            <TranslateTransform x:Name="SlotOneIngredientDropTransform" X="0" Y="0" />
+                                            <RotateTransform x:Name="SlotOneIngredientRotateTransform" Angle="0" />
+                                        </TransformGroup>
                                     </Border.RenderTransform>
                                     <Grid>
                                         <Path Style="{StaticResource BunTrapezoidStyle}" />
@@ -663,7 +657,6 @@
                                     <TranslateTransform x:Name="SlotOneCameraTransform" X="0" Y="0" />
                                 </Canvas.RenderTransform>
 
-                                <!-- Общий контейнер тарелки и стопки для наклона и обрушения -->
                                 <Grid x:Name="SlotOneTowerRoot"
                                       Width="560"
                                       Height="460"
@@ -725,7 +718,6 @@
                     </Grid>
                 </Border>
 
-                <!-- СЛОТ 2 -->
                 <Border x:Name="SlotTwoBorder"
                         Grid.Column="2"
                         Background="#2D2D30"
@@ -804,7 +796,8 @@
                                         Height="{Binding Game.CurrentIngredient.Height}"
                                         Tag="{Binding Game.CurrentIngredient.Type}"
                                         Margin="0,2,0,0"
-                                        HorizontalAlignment="Center">
+                                        HorizontalAlignment="Center"
+                                        RenderTransformOrigin="0.5,0.5">
                                     <Border.Style>
                                         <Style TargetType="Border" BasedOn="{StaticResource IngredientEdgeStyle}">
                                             <Setter Property="Visibility" Value="Collapsed" />
@@ -816,7 +809,10 @@
                                         </Style>
                                     </Border.Style>
                                     <Border.RenderTransform>
-                                        <TranslateTransform x:Name="SlotTwoIngredientDropTransform" X="0" Y="0" />
+                                        <TransformGroup>
+                                            <TranslateTransform x:Name="SlotTwoIngredientDropTransform" X="0" Y="0" />
+                                            <RotateTransform x:Name="SlotTwoIngredientRotateTransform" Angle="0" />
+                                        </TransformGroup>
                                     </Border.RenderTransform>
                                     <Grid>
                                         <Path Style="{StaticResource BunTrapezoidStyle}" />
@@ -897,7 +893,6 @@
             </Grid>
         </Grid>
 
-        <!-- ЭКРАН ПОБЕДЫ -->
         <Border Grid.RowSpan="2"
                 Background="#1F1F1F"
                 BorderBrush="#151515"
