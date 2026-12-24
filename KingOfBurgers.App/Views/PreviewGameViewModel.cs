@@ -1,4 +1,4 @@
-﻿// ФАЙЛ БОЛЬШЕ НЕ НУЖЕН
+﻿// заглушка для дизайна XAML
 
 using System.Collections.ObjectModel;
 using System.Windows.Input;
