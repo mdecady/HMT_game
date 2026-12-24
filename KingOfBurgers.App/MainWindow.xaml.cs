@@ -14,7 +14,6 @@ public partial class MainWindow : Window
 {
     private const double PlateHeight = 14.0;
     private const double CameraStartHeight = 210.0;
-    private const double MaxCameraDropY = 140.0;
     private const double MaxLeanAngleDeg = 2.0;
 
     private static readonly HashSet<string> RelevantGameProperties =
@@ -47,8 +46,8 @@ public partial class MainWindow : Window
     private bool _slotOneCollapsedStarted;
     private bool _slotTwoCollapsedStarted;
     private bool _slotOneTremorActive;
-    private bool _slotTwoTremorActive; 
-    private bool _lastIsFinished; 
+    private bool _slotTwoTremorActive;
+    private bool _lastIsFinished;
 
     public MainWindow()
     {
@@ -62,16 +61,18 @@ public partial class MainWindow : Window
     {
         if (e.OldValue is MainViewModel oldViewModel)
         {
+            oldViewModel.PropertyChanged -= OnViewModelPropertyChanged;
             oldViewModel.Game.InvalidActionOccurred -= OnInvalidActionOccurred;
             oldViewModel.Game.PropertyChanged -= OnGamePropertyChanged;
         }
 
         _viewModel = e.NewValue as MainViewModel;
         ResetDropState();
-        
+
         if (_viewModel is not null)
         {
             _lastIsFinished = _viewModel.Game.IsFinished;
+            _viewModel.PropertyChanged += OnViewModelPropertyChanged;
             _viewModel.Game.InvalidActionOccurred += OnInvalidActionOccurred;
             _viewModel.Game.PropertyChanged += OnGamePropertyChanged;
         }
@@ -84,9 +85,28 @@ public partial class MainWindow : Window
 
         if (_viewModel is not null)
         {
+            _viewModel.PropertyChanged -= OnViewModelPropertyChanged;
             _viewModel.Game.InvalidActionOccurred -= OnInvalidActionOccurred;
             _viewModel.Game.PropertyChanged -= OnGamePropertyChanged;
             _viewModel = null;
+        }
+    }
+
+    private void OnViewModelPropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName != nameof(MainViewModel.IsGameVisible) || _viewModel is null)
+            return;
+
+        if (_viewModel.IsGameVisible)
+        {
+            Dispatcher.InvokeAsync(() =>
+            {
+                if (_viewModel?.IsGameVisible == true)
+                {
+                    _lastIsFinished = _viewModel.Game.IsFinished;
+                    ResetDropState();
+                }
+            });
         }
     }
 
@@ -161,11 +181,11 @@ public partial class MainWindow : Window
         dropTransform.Y = 0.0;
         rotateTransform.Angle = 0.0;
         ingredient.Opacity = 1.0;
-        ingredient.ClearValue(UIElement.VisibilityProperty); 
-    } 
+        ingredient.ClearValue(UIElement.VisibilityProperty);
+    }
 
     private void OnGamePropertyChanged(object? sender, PropertyChangedEventArgs e)
-    {   // не ставим задачу в Dispatcher зря
+    {
         if (!string.IsNullOrEmpty(e.PropertyName) && !RelevantGameProperties.Contains(e.PropertyName))
             return;
 
@@ -176,11 +196,11 @@ public partial class MainWindow : Window
                 return;
 
             bool restartedFromFinish = _lastIsFinished && !game.IsFinished;
-            _lastIsFinished = game.IsFinished; // ???
+            _lastIsFinished = game.IsFinished;
 
             if (restartedFromFinish ||
                 (game.RoundNumber == 1 && game.Phase == GamePhase.Swinging && !game.IsFinished &&
-                 (_slotOneCollapsedStarted || _slotTwoCollapsedStarted))) // ???
+                 (_slotOneCollapsedStarted || _slotTwoCollapsedStarted)))
             {
                 ResetDropState();
             }
@@ -292,7 +312,7 @@ public partial class MainWindow : Window
                 tremorTranslate.BeginAnimation(TranslateTransform.XProperty, tremor);
             }
         }
-        else if (tremorActive) 
+        else if (tremorActive)
         {
             tremorActive = false;
             tremorTranslate.BeginAnimation(TranslateTransform.XProperty, null);
@@ -362,7 +382,7 @@ public partial class MainWindow : Window
         if (towerHeight <= CameraStartHeight)
             return 0.0;
 
-        return Math.Clamp(towerHeight - CameraStartHeight, 0.0, MaxCameraDropY);
+        return Math.Max(0.0, towerHeight - CameraStartHeight);
     }
 
     private static void UpdateIngredientDrop(
@@ -434,7 +454,7 @@ public partial class MainWindow : Window
         {
             double baseIngredientBottom = ingredient
                 .TransformToAncestor(canvas)
-                .Transform(new Point(0, ingredient.ActualHeight))
+                .Transform(new Point(ingredient.ActualWidth / 2.0, ingredient.ActualHeight))
                 .Y - currentOffsetY;
 
             double targetBottom = canvas.ActualHeight - PlateHeight - towerHeight + cameraOffsetY;
@@ -446,11 +466,11 @@ public partial class MainWindow : Window
 
         double leanAngleDeg = Math.Clamp(leanRatio, -1.0, 1.0) * MaxLeanAngleDeg;
         double leanRad = leanAngleDeg * Math.PI / 180.0;
-        double targetLeanShiftX = towerHeight * Math.Sin(leanRad); 
+        double targetLeanShiftX = towerHeight * Math.Sin(leanRad);
 
         dropTransform.Y = currentOffsetY;
-        dropTransform.X = targetLeanShiftX * progress; 
-        rotateTransform.Angle = leanAngleDeg * progress; 
+        dropTransform.X = targetLeanShiftX * progress;
+        rotateTransform.Angle = leanAngleDeg * progress;
     }
 
     private static void AnimateMissFall(
@@ -495,10 +515,16 @@ public partial class MainWindow : Window
             Duration = TimeSpan.FromMilliseconds(230)
         };
 
-        rotateTransform.BeginAnimation(RotateTransform.AngleProperty, null);
-        rotateTransform.Angle = 0.0;
+        var unrotateAnim = new DoubleAnimation
+        {
+            To = 0.0,
+            Duration = duration,
+            EasingFunction = new QuadraticEase { EasingMode = EasingMode.EaseOut }
+        };
+
         moveAnim.Completed += (_, _) => ingredient.Visibility = Visibility.Collapsed;
 
+        rotateTransform.BeginAnimation(RotateTransform.AngleProperty, unrotateAnim);
         dropTransform.BeginAnimation(TranslateTransform.YProperty, moveAnim);
         ingredient.BeginAnimation(UIElement.OpacityProperty, fadeAnim);
     }
