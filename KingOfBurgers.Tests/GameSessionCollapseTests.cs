@@ -8,6 +8,9 @@ public class GameSessionCollapseTests
     {
         AmplitudeBase = 105,
         AmplitudeGrowthPerLayer = 10,
+        AngularSpeedBase = 2.0,
+        AngularSpeedGrowthPerLayer = 0.05,
+        StartClawAtEdge = false,
         MinLayersForCollapse = 3,
         MaxCenterOfMassRatio = 1.0,
         HardCollapseRatio = 1.35,
@@ -198,10 +201,10 @@ public class GameSessionCollapseTests
     [Fact]
     public void First_five_layers_do_not_collapse_in_default_game()
     {
-        var s = new GameSession(new GameConfig(), new FixedSource());
+        var s = new GameSession(new GameConfig { StartClawAtEdge = false }, new FixedSource());
 
         // кладем 5 кривых слоев вправо по стандартному конфигу
-        double[] swingTimes = [0.45, 0.60, 0.70, 0.73, 0.71];
+        double[] swingTimes = [0.39, 0.51, 0.59, 0.60, 0.57];
         foreach (double t in swingTimes)
         {
             DropAtTime(s, t);

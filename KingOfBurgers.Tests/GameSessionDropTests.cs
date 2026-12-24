@@ -5,7 +5,7 @@ namespace KingOfBurgers.Tests;
 public class GameSessionDropTests
 {
     private static GameSession NewSession(GameConfig? config = null) =>
-        new(config ?? new GameConfig(), new FixedSource());
+        new(config ?? new GameConfig { StartClawAtEdge = false }, new FixedSource());
 
     // доводим падение до приземления
     private static void TickUntilResolved(GameSession s)
@@ -52,7 +52,7 @@ public class GameSessionDropTests
     [Fact]
     public void Miss_keeps_score_at_zero_and_adds_no_layer()
     {
-        var s = NewSession(new GameConfig { AmplitudeBase = 500 });
+        var s = NewSession(new GameConfig { AmplitudeBase = 500, StartClawAtEdge = false });
         s.Tick(0.5);
 
         s.TryDrop();
@@ -65,7 +65,7 @@ public class GameSessionDropTests
     [Fact]
     public void Miss_subtracts_penalty_and_clamps_at_zero()
     {
-        var s = NewSession(new GameConfig { AmplitudeBase = 500 });
+        var s = NewSession(new GameConfig { AmplitudeBase = 500, StartClawAtEdge = false });
 
         // набираем 100 очков первому игроку
         s.TryDrop();

@@ -5,7 +5,7 @@ namespace KingOfBurgers.Tests;
 public class GameSessionTurnTests
 {
     private static GameSession NewSession(GameConfig? c = null) =>
-        new(c ?? new GameConfig(), new FixedSource());
+        new(c ?? new GameConfig { StartClawAtEdge = false }, new FixedSource());
 
     // доводим падение до конца
     private static void Land(GameSession s)
@@ -60,7 +60,7 @@ public class GameSessionTurnTests
     [Fact]
     public void Target_reached_by_player_one_does_not_end_game_until_round_ends()
     {
-        var s = NewSession(new GameConfig { TargetScore = 100 });
+        var s = NewSession(new GameConfig { TargetScore = 100, StartClawAtEdge = false });
 
         PerfectTurn(s);
 
@@ -72,7 +72,7 @@ public class GameSessionTurnTests
     [Fact]
     public void Only_one_reached_target_wins_at_round_end()
     {
-        var s = NewSession(new GameConfig { TargetScore = 100, AmplitudeBase = 500 });
+        var s = NewSession(new GameConfig { TargetScore = 100, AmplitudeBase = 500, StartClawAtEdge = false });
         PlayerSlot? won = null;
         s.Won += p => won = p;
 
@@ -91,7 +91,7 @@ public class GameSessionTurnTests
     [Fact]
     public void Both_reached_target_tie_plays_another_round()
     {
-        var s = NewSession(new GameConfig { TargetScore = 100 });
+        var s = NewSession(new GameConfig { TargetScore = 100, StartClawAtEdge = false });
 
         PerfectTurn(s);
         PerfectTurn(s);
@@ -103,7 +103,7 @@ public class GameSessionTurnTests
     [Fact]
     public void Only_player_two_reached_target_wins_at_round_end()
     {
-        var s = NewSession(new GameConfig { TargetScore = 100, AmplitudeBase = 500 });
+        var s = NewSession(new GameConfig { TargetScore = 100, AmplitudeBase = 500, StartClawAtEdge = false });
         PlayerSlot? won = null;
         s.Won += p => won = p;
 
@@ -122,7 +122,7 @@ public class GameSessionTurnTests
     [Fact]
     public void Both_reached_target_player_one_with_more_points_wins()
     {
-        var s = NewSession(new GameConfig { TargetScore = 150 });
+        var s = NewSession(new GameConfig { TargetScore = 150, StartClawAtEdge = false });
 
         // в 1 раунде игрок 2 берет меньше очков
         PerfectTurn(s);
@@ -145,7 +145,7 @@ public class GameSessionTurnTests
     [Fact]
     public void Both_reached_target_player_two_with_more_points_wins()
     {
-        var s = NewSession(new GameConfig { TargetScore = 150 });
+        var s = NewSession(new GameConfig { TargetScore = 150, StartClawAtEdge = false });
 
         // в 1 раунде игрок 1 берет меньше очков
         s.Tick(0.06);
@@ -179,7 +179,7 @@ public class GameSessionTurnTests
     [Fact]
     public void TryAdvanceTurn_is_rejected_while_falling_and_finished()
     {
-        var s = NewSession(new GameConfig { TargetScore = 100, AmplitudeBase = 500 });
+        var s = NewSession(new GameConfig { TargetScore = 100, AmplitudeBase = 500, StartClawAtEdge = false });
         s.TryDrop();
         Assert.False(s.TryAdvanceTurn());
 
@@ -197,7 +197,7 @@ public class GameSessionTurnTests
     [Fact]
     public void Drop_is_rejected_after_game_finished()
     {
-        var s = NewSession(new GameConfig { TargetScore = 100, AmplitudeBase = 500 });
+        var s = NewSession(new GameConfig { TargetScore = 100, AmplitudeBase = 500, StartClawAtEdge = false });
         PerfectTurn(s);
         s.Tick(0.5);
         s.TryDrop();

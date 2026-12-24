@@ -18,9 +18,10 @@ public class GameConfig
     public double AmplitudeMax { get; init; } = 220;
 
     // скорость качания
-    public double AngularSpeedBase { get; init; } = 2.0;
-    public double AngularSpeedGrowthPerLayer { get; init; } = 0.05;
-    public double AngularSpeedMax { get; init; } = 4.5;
+    public double AngularSpeedBase { get; init; } = 2.3;
+    public double AngularSpeedGrowthPerLayer { get; init; } = 0.14;
+    public double AngularSpeedMax { get; init; } = 4.8;
+    public bool StartClawAtEdge { get; init; } = true;
 
     // размеры булочки и продуктов
     public double BunWidth { get; init; } = 140;
@@ -31,7 +32,7 @@ public class GameConfig
     public double IngredientMaxHeight { get; init; } = 30;
 
     // гравитация и старт падения
-    public double Gravity { get; init; } = 900;
+    public double Gravity { get; init; } = 1700;
     public double DropStartHeight { get; init; } = 300;
 
     // устойчивость башни
