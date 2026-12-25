@@ -596,9 +596,7 @@
                         <Canvas Grid.Row="1"
                                 x:Name="SlotOneCanvas"
                                 Width="560"
-                                Height="460"
-                                HorizontalAlignment="Center"
-                                VerticalAlignment="Bottom">
+                                HorizontalAlignment="Center">
 
                             <StackPanel x:Name="SlotOneClawGroup"
                                         Canvas.Left="280"
@@ -651,6 +649,7 @@
                             </StackPanel>
 
                             <Canvas x:Name="SlotOneStackCameraCanvas"
+                                    Canvas.Bottom="0"
                                     Width="560"
                                     Height="460">
                                 <Canvas.RenderTransform>
@@ -769,9 +768,7 @@
                         <Canvas Grid.Row="1"
                                 x:Name="SlotTwoCanvas"
                                 Width="560"
-                                Height="460"
-                                HorizontalAlignment="Center"
-                                VerticalAlignment="Bottom">
+                                HorizontalAlignment="Center">
 
                             <StackPanel x:Name="SlotTwoClawGroup"
                                         Canvas.Left="280"
@@ -824,6 +821,7 @@
                             </StackPanel>
 
                             <Canvas x:Name="SlotTwoStackCameraCanvas"
+                                    Canvas.Bottom="0"
                                     Width="560"
                                     Height="460">
                                 <Canvas.RenderTransform>
