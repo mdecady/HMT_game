@@ -421,18 +421,18 @@ public sealed class GameViewModel : ReactiveObject, IDisposable
 
 	private void OnDropped(DropResult result)
 	{
+		var snapshot = CaptureSnapshot();
+
 		LastDropResult = result;
 		LastOutcomeText = FormatOutcomeText(result);
-		_ = _soundService.PlayAsync(MapOutcomeSound(result.Outcome));
 
-		ApplySnapshot(CaptureSnapshot());
+		if (snapshot.CollapsedPlayer is null)
+			_ = _soundService.PlayAsync(MapOutcomeSound(result.Outcome));
 
-		if (_session.Phase == GamePhase.Resolving)
-		{
-			_advanceTurnDisposable.Disposable = Observable
-				.Timer(TurnAdvanceDelay, RxApp.MainThreadScheduler)
-				.Subscribe(_ => AdvanceTurn());
-		}
+		ApplySnapshot(snapshot);
+
+		if (snapshot.Phase == GamePhase.Resolving)
+			_advanceTurnDisposable.Disposable = Observable.Timer(TurnAdvanceDelay, RxApp.MainThreadScheduler).Subscribe(_ => AdvanceTurn());
 	}
 
 	private void OnTowerCollapsed(PlayerSlot collapsedPlayer)

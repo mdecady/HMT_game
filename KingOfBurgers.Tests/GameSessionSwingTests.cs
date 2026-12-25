@@ -7,17 +7,43 @@ public class GameSessionSwingTests
     private static GameSession NewSession() => new(new GameConfig(), new FixedSource());
 
     [Fact]
-    public void Claw_starts_in_center()
+    public void Claw_starts_at_edge_by_default()
     {
-        Assert.Equal(0, NewSession().ClawX);
+        var config = new GameConfig();
+        var s = new GameSession(config, new FixedSource());
+        Assert.Equal(-config.AmplitudeBase, s.ClawX, precision: 6);
+    }
+
+    [Fact]
+    public void Claw_starts_in_center_when_edge_start_disabled()
+    {
+        var s = new GameSession(new GameConfig { StartClawAtEdge = false }, new FixedSource());
+        Assert.Equal(0, s.ClawX);
+    }
+
+    [Fact]
+    public void Claw_alternates_starting_edge_between_turns()
+    {
+        var config = new GameConfig();
+        var s = new GameSession(config, new FixedSource());
+        double firstStart = s.ClawX;
+
+        s.TryDrop();
+        for (int i = 0; i < 1000 && s.Phase == GamePhase.Falling; i++)
+            s.Tick(0.016);
+        s.TryAdvanceTurn();
+
+        // второй игрок стартует с противоположного края
+        Assert.Equal(-firstStart, s.ClawX, precision: 6);
     }
 
     [Fact]
     public void Claw_moves_after_ticks()
     {
         var s = NewSession();
+        double initialX = s.ClawX;
         s.Tick(0.1);
-        Assert.NotEqual(0, s.ClawX);
+        Assert.NotEqual(initialX, s.ClawX);
     }
 
     [Fact]
@@ -35,7 +61,7 @@ public class GameSessionSwingTests
     [Fact]
     public void Claw_amplitude_grows_with_burger_height()
     {
-        var config = new GameConfig();
+        var config = new GameConfig { StartClawAtEdge = false };
         var s = new GameSession(config, new FixedSource());
 
         // кладем по 5 слоев каждому игроку

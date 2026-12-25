@@ -30,6 +30,7 @@ public class GameSession
         var bun = new Ingredient(IngredientType.Bun, config.BunWidth, config.BunHeight);
         _stackOne = new BurgerStack(bun);
         _stackTwo = new BurgerStack(bun);
+        _swingPhase = InitialSwingPhase(PlayerSlot.One);
         _currentIngredient = source.Next();
     }
 
@@ -163,12 +164,21 @@ public class GameSession
     private void StartTurn(PlayerSlot player)
     {
         _current = player;
-        _swingPhase = 0;
+        _swingPhase = InitialSwingPhase(player);
         _dropX = 0;
         _fallY = 0;
         _fallVelocity = 0;
         _currentIngredient = _source.Next();
         _phase = GamePhase.Swinging;
+    }
+
+    // стартуем с края, чтобы нельзя было кликать сразу в центре
+    private double InitialSwingPhase(PlayerSlot player)
+    {
+        if (!_config.StartClawAtEdge)
+            return 0;
+
+        return (_round + (int)player) % 2 == 1 ? -Math.PI / 2.0 : Math.PI / 2.0;
     }
 
     // определение победителя по очкам

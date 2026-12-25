@@ -68,7 +68,7 @@ public partial class MainWindow : Window
 
         _viewModel = e.NewValue as MainViewModel;
         ResetDropState();
-
+        
         if (_viewModel is not null)
         {
             _lastIsFinished = _viewModel.Game.IsFinished;
@@ -181,8 +181,8 @@ public partial class MainWindow : Window
         dropTransform.Y = 0.0;
         rotateTransform.Angle = 0.0;
         ingredient.Opacity = 1.0;
-        ingredient.ClearValue(UIElement.VisibilityProperty);
-    }
+        ingredient.ClearValue(UIElement.VisibilityProperty); 
+    } 
 
     private void OnGamePropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
