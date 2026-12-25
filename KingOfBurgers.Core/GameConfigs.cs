@@ -3,7 +3,7 @@
 public class GameConfig
 {
     // очки и победа
-    public int TargetScore { get; init; } = 1000;
+    public int TargetScore { get; init; } = 3000;
     public int MissPenalty { get; init; } = 50;
     public int PerfectScore { get; init; } = 100;
     public int MinHitScore { get; init; } = 10;
